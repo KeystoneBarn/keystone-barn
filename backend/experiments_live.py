@@ -41,6 +41,7 @@ import threading
 import time
 from urllib.parse import unquote as requests_unquote
 
+from image_shrink import shrink_bytes, shrink_file
 from clickup_live import BASE, HTTP_TIMEOUT, IMAGE_CACHE_DIR, TOKEN, _dropdown_name, _raw_value, _session
 from gpw_plan import parse_plan
 
@@ -191,7 +192,10 @@ def image_path(fname):
     if not re.fullmatch(r"exp-[0-9a-f-]{36}\.(png|jpe?g|gif|webp)", fname or ""):
         return None
     path = os.path.join(IMAGE_CACHE_DIR, fname)
-    return path if os.path.exists(path) else None
+    if not os.path.exists(path):
+        return None
+    shrink_file(path)  # photos cached before shrinking existed
+    return path
 
 
 # --- dated workout subtasks ("Hugo: W1 Even Walk", due = the day) ----------
@@ -216,7 +220,7 @@ def _download(session, url, path):
         raise ValueError(f"not an image ({img.headers.get('content-type')})")
     os.makedirs(IMAGE_CACHE_DIR, exist_ok=True)
     with open(path, "wb") as f:
-        f.write(img.content)
+        f.write(shrink_bytes(img.content))
 
 
 def _cache_remote_image(session, url, task_id=None):
@@ -330,7 +334,7 @@ def _diagrams(session, task):
                 img.raise_for_status()
                 os.makedirs(IMAGE_CACHE_DIR, exist_ok=True)
                 with open(path, "wb") as f:
-                    f.write(img.content)
+                    f.write(shrink_bytes(img.content))
             except Exception as exc:
                 log.warning("experiment image %s failed: %s", a.get("title"), exc)
                 continue

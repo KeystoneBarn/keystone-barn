@@ -30,6 +30,8 @@ Design notes (deliberate, not incidental):
 import json
 import logging
 import os
+
+from image_shrink import shrink_bytes, shrink_file
 import re
 import threading
 import time
@@ -230,7 +232,10 @@ def cached_image_path(task_id):
     if not entry or not entry.get("file"):
         return None
     path = os.path.join(IMAGE_CACHE_DIR, entry["file"])
-    return path if os.path.exists(path) else None
+    if not os.path.exists(path):
+        return None
+    shrink_file(path)  # photos cached before shrinking existed
+    return path
 
 
 def _fetch_image(session, task_id, index, preferred=None):
@@ -267,7 +272,7 @@ def _fetch_image(session, task_id, index, preferred=None):
             os.makedirs(IMAGE_CACHE_DIR, exist_ok=True)
             fname = f"{task_id}.{ext or 'jpg'}"
             with open(os.path.join(IMAGE_CACHE_DIR, fname), "wb") as f:
-                f.write(img.content)
+                f.write(shrink_bytes(img.content))
             index[task_id] = {"file": fname, "checked": time.time()}
             return "/api/product-image/" + task_id
         except Exception as exc:
