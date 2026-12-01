@@ -21,6 +21,8 @@ const API = (typeof import.meta !== "undefined" && import.meta.env && import.met
   : "";
 
 const HORSES = Object.keys(HORSE_COLOR);
+// Laptops show the full note box beside the blanket strip; phones fold it to one line.
+const WIDE = typeof window !== "undefined" && window.matchMedia("(min-width: 820px)").matches;
 const NOTE_POLL_MS = 30_000;
 const BOARD_POLL_MS = 5 * 60_000;
 const PAPER = ["#fdf6c3", "#ffe9b8", "#ffdcc2", "#e3f1c8", "#d8ecf7"];
@@ -108,6 +110,7 @@ function NoteComposer({ onPosted }) {
   const [horse, setHorse] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [open, setOpen] = useState(WIDE);
 
   const post = async () => {
     if (!text.trim() || busy) return;
@@ -121,6 +124,7 @@ function NoteComposer({ onPosted }) {
       if (!r.ok) throw new Error();
       try { localStorage.setItem("bb-author", author); } catch { /* private mode */ }
       setText(""); setHorse("");
+      setOpen(WIDE);
       onPosted();
     } catch {
       setErr("Couldn't post. Check the connection and try again.");
@@ -128,6 +132,18 @@ function NoteComposer({ onPosted }) {
       setBusy(false);
     }
   };
+
+  if (!open) {
+    return (
+      <div className="bb-paper bb-composer" data-closed="1" style={{ "--paper": "#fffdf5", "--tilt": "0deg" }}>
+        <Pin color="#3d6b45" />
+        <button className="bb-compose-open" onClick={() => setOpen(true)}>
+          <span className="bb-head">✏️ Leave a note</span>
+          <span className="bb-plus">Write +</span>
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="bb-paper bb-composer" style={{ "--paper": "#fffdf5", "--tilt": "0deg" }}>
@@ -140,6 +156,7 @@ function NoteComposer({ onPosted }) {
         rows={3}
         maxLength={500}
         aria-label="Note text"
+        autoFocus={!WIDE}
       />
       <div className="bb-composer-row">
         <input
@@ -217,12 +234,16 @@ export default function Board({ onBlankets }) {
         <div className="bb-sub">{updated ? `Updated ${updated}` : "Loading from ClickUp…"}</div>
       </header>
 
-      <BlanketAlert onOpen={onBlankets} />
-
-      <div className="bb-notes">
-        {notes.map((n, i) => <TeamNote key={n.id} n={n} i={i} onRemove={remove} />)}
+      <div className="bb-top">
+        <BlanketAlert onOpen={onBlankets} />
         <NoteComposer onPosted={reloadNotes} />
       </div>
+
+      {notes.length > 0 && (
+        <div className="bb-notes">
+          {notes.map((n, i) => <TeamNote key={n.id} n={n} i={i} onRemove={remove} />)}
+        </div>
+      )}
 
       <div className="bb-main">
         <div className="bb-paper bb-coming" style={{ "--paper": "#f2f6d2", "--tilt": "-0.4deg" }}>

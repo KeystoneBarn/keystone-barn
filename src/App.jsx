@@ -19,9 +19,10 @@
   SIGNATURE  The escalation ladder: literal color-banded rungs you climb, with the
            step number stamped on the rail. Ambient: hay chaff drifting in the sign.
 */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./theme.css";
 import logoIcon from "./img/keystone-barn-logo-icon.png";
+import saddleIcon from "./img/icon-saddle.svg";
 import footerImg from "./img/keystone-barn-footer.png";
 import { useProducts } from "./useProducts";
 import { useFeedBuckets } from "./useFeedBuckets";
@@ -45,14 +46,13 @@ import Blankets from "./Blankets";
 // Tab badges are counted from the same live data each tab shows, so they
 // can't drift from what's on the tab.
 const buildTabs = ({ products, herd, tack, experiments }) => [
-  { id: "board", label: "Board", icon: "📌" },
   { id: "blankets", label: "Blankets", icon: "🧥" },
   { id: "experiments", label: "Experiments", count: experiments, icon: "🧪" },
   { id: "care", label: "Care", icon: "🩺" },
   { id: "horses", label: "Horses", count: herd, icon: "🐎" },
-  { id: "buckets", label: "Feed Buckets", count: herd, icon: "🌾" },
+  { id: "buckets", label: "Feed Buckets", count: herd, icon: "🪣" },
   { id: "paddocks", label: "Paddocks", count: herd, icon: "📍" },
-  { id: "tack", label: "Tack Board", count: tack, icon: "🐴" },
+  { id: "tack", label: "Tack Board", count: tack, icon: <img className="nav-chip-img" src={saddleIcon} alt="" /> },
   { id: "therapies", label: "Therapies", icon: "🌿" },
   { id: "products", label: "Products", count: products, icon: "🧴" },
 ];
@@ -65,8 +65,28 @@ const THERAPIES = [
   { id: "pemf", label: "PEMF", icon: "⚡" },
 ];
 
+// Phones: the menu slides away while you scroll down and comes back as soon as
+// you scroll up, so it isn't covering the screen the whole time.
+function useNavHidden() {
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (y < 160) setHidden(false);            // near the top: always show
+      else if (y > last + 6) setHidden(true);   // scrolling down
+      else if (y < last - 6) setHidden(false);  // scrolling up
+      last = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  return hidden;
+}
+
 export default function App() {
   const [tab, setTab] = useState("board");
+  const navHidden = useNavHidden();
   const [therapy, setTherapy] = useState("redlight");
   const [query, setQuery] = useState("");
   const [cats, setCats] = useState([]);
@@ -93,15 +113,18 @@ export default function App() {
     <>
       <header className="sign">
         <div className="sign-inner">
-          <img data-el="logo" src={logoIcon} alt="Keystone Barn" style={{ height: 36, width: "auto" }} />
-          <div data-el="text">
-            <h1 className="sign-title">Keystone Barn</h1>
-            <p className="sign-motto">Raising Horses, Raising Each Other.</p>
-          </div>
+          {/* the logo is the way home to the Board (there's no Board button) */}
+          <button className="sign-home" onClick={() => { setTab("board"); window.scrollTo(0, 0); }} aria-label="Keystone Barn, go to the Barn Board">
+            <img data-el="logo" src={logoIcon} alt="" style={{ height: 44, width: "auto", flex: "none" }} />
+            <div data-el="text">
+              <h1 className="sign-title">Keystone Barn</h1>
+              <p className="sign-motto">Raising Horses, Raising Each Other.</p>
+            </div>
+          </button>
         </div>
       </header>
 
-      <nav className="nav">
+      <nav className="nav" data-hidden={navHidden ? "1" : "0"}>
         <div className="nav-chips">
           {TABS.map((t) => (
             <button
