@@ -16,6 +16,8 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+import vet_live
+
 router = APIRouter()
 
 BASE = Path(__file__).parent
@@ -49,6 +51,12 @@ def _db():
 def _seed(list_id: str) -> dict:
     if not list_id.replace("-", "").replace("_", "").isalnum():
         raise HTTPException(404, "No such checklist")
+    if list_id.startswith("vet-"):
+        # Vet-visit agendas come live from the ClickUp doc Brain writes (vet_live.py).
+        seed = vet_live.checklist_seed(list_id[4:])
+        if not seed:
+            raise HTTPException(404, "No such checklist")
+        return seed
     path = SEED_DIR / f"{list_id}.json"
     if not path.exists():
         raise HTTPException(404, "No such checklist")
@@ -95,6 +103,14 @@ def get_checklist(list_id: str):
                 (list_id,),
             )
         ]
+    # Items already ticked in the ClickUp doc ([x]) show as done unless someone
+    # has ticked/unticked them on the site since.
+    with _db() as con:
+        touched = {r["item_id"] for r in con.execute(
+            "SELECT item_id FROM cl_checks WHERE list_id=?", (list_id,))}
+    for item_id in seed.pop("done_in_doc", []):
+        if item_id not in touched:
+            checks[item_id] = {"who": "ClickUp", "at": seed.get("doc_updated") or time.time()}
     return {"list": seed, "people": PEOPLE, "checks": checks, "notes": notes}
 
 

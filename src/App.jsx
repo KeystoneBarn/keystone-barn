@@ -39,6 +39,7 @@ import TackBoard from "./TackBoard";
 import Experiments from "./Experiments";
 import GuidePage from "./GuidePage";
 import Care from "./Care";
+import Vet from "./Vet";
 import Blankets from "./Blankets";
 
 
@@ -49,6 +50,7 @@ const buildTabs = ({ products, herd, tack, experiments }) => [
   { id: "blankets", label: "Blankets", icon: "🧥" },
   { id: "experiments", label: "Experiments", count: experiments, icon: "🧪" },
   { id: "care", label: "Care", icon: "🩺" },
+  { id: "vet", label: "Vet", icon: "🏥" },
   { id: "horses", label: "Horses", count: herd, icon: "🐎" },
   { id: "buckets", label: "Feed Buckets", count: herd, icon: "🪣" },
   { id: "paddocks", label: "Paddocks", count: herd, icon: "📍" },
@@ -171,6 +173,7 @@ export default function App() {
           </>
         )}
         {tab === "care" && <Care />}
+        {tab === "vet" && <Vet />}
       </main>
 
       <footer className="foot">

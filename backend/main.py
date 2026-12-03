@@ -28,6 +28,7 @@ import contacts_live
 import care_live
 import tasks_live
 import approvals
+import vet_live
 from checklist import router as checklist_router
 
 app = FastAPI(title="Horse Locations")
@@ -60,6 +61,7 @@ def _start_clickup_feed():
     contacts_live.start()
     care_live.start()
     tasks_live.start()
+    vet_live.start()
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "data", "zones.db")
 
@@ -415,6 +417,12 @@ def get_tack():
 def get_contacts():
     """Who to Call, from the ClickUp "Animal Service Providers" doc page."""
     return contacts_live.contacts_payload()
+
+
+@app.get("/api/vet")
+def get_vet():
+    """Current vet-visit agenda from the newest "vet" doc in the Health Log."""
+    return vet_live.vet_payload()
 
 
 @app.get("/api/care")
