@@ -14,7 +14,7 @@ const API = (typeof import.meta !== "undefined" && import.meta.env && import.met
   ? "http://localhost:8000"
   : "";
 
-const FALLBACK = { programs: [], live: false, fetchedAt: null };
+const FALLBACK = { programs: [], results: [], live: false, fetchedAt: null };
 
 let inflight = null;
 let settled = null;
@@ -25,8 +25,15 @@ function load() {
   inflight = fetch(API + "/api/experiments")
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
     .then((data) => {
-      if (data && data.live && Array.isArray(data.programs) && data.programs.length) {
-        settled = { programs: data.programs, live: true, fetchedAt: data.fetched_at };
+      // live with zero programs is real ("nothing running right now"), not a
+      // reason to fall back to the bundled programs.
+      if (data && data.live && Array.isArray(data.programs)) {
+        settled = {
+          programs: data.programs,
+          results: Array.isArray(data.results) ? data.results : [],
+          live: true,
+          fetchedAt: data.fetched_at,
+        };
       } else {
         settled = FALLBACK;
       }

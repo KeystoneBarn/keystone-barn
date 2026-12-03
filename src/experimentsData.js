@@ -176,7 +176,7 @@ function epochToLocalDate(ms) {
 // No live data at all -> full static fallback, same "never worse than
 // yesterday" philosophy as products/feed buckets.
 export function mergeLivePrograms(staticPrograms, livePrograms, live) {
-  if (!live || !livePrograms.length) return staticPrograms;
+  if (!live) return staticPrograms;
   return livePrograms.map((p) => {
     const key = p.target_symptom.trim().toLowerCase();
     const known = WEEKS_BY_SYMPTOM[key];

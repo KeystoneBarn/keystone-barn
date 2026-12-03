@@ -88,6 +88,86 @@ def _fetch_active_tasks(session):
     return tasks
 
 
+def _fetch_finished_tasks(session):
+    """Every experiment that isn't active — concluded, inconclusive, completed."""
+    tasks, page = [], 0
+    while True:
+        resp = session.get(
+            f"{BASE}/list/{EXPERIMENTS_LIST_ID}/task",
+            params={
+                "subtasks": "false", "include_closed": "true", "archived": "false",
+                "include_markdown_description": "true", "page": page,
+            },
+            timeout=HTTP_TIMEOUT,
+        )
+        resp.raise_for_status()
+        payload = resp.json()
+        batch = payload.get("tasks") or []
+        tasks.extend(t for t in batch if _status(t) != "active")
+        if payload.get("last_page", True) or not batch:
+            break
+        page += 1
+        if page > 20:
+            break
+    return tasks
+
+
+# "## Outcome | Dec 3, 2026" / "## Closeout | Dec 3, 2026" — how she writes up
+# a finished experiment at the bottom of its description. A dated heading wins
+# over an undated "## Outcome" (which on some tasks is the plan for how the
+# outcome will be judged, written before the experiment ran).
+OUTCOME_HEAD = re.compile(r"^(outcome|closeout|close-out|results?|conclusion)\b", re.I)
+
+
+def _outcome(markdown):
+    picks = [s for s in _details(markdown) if OUTCOME_HEAD.match(s["title"])]
+    if not picks:
+        return None, None
+    dated = [s for s in picks if "|" in s["title"]]
+    sec = (dated or picks)[-1]
+    when = sec["title"].split("|", 1)[1].strip() if "|" in sec["title"] else None
+    return " ".join(sec["lines"]).strip() or None, when
+
+
+def _result_title(name, horse):
+    t = (name or "").strip()
+    if horse and t.lower().startswith(horse.lower() + ":"):
+        t = t[len(horse) + 1:].strip()
+    t = re.sub(r"^experiment:\s*", "", t, flags=re.I)
+    t = re.sub(r"\s+experiment(\s*\(([^)]*)\))?$", lambda m: f" ({m.group(2)})" if m.group(2) else "", t, flags=re.I)
+    return t[:1].upper() + t[1:] if t else t
+
+
+def _to_result(session, task):
+    md = task.get("markdown_description")
+    if md is None:
+        md = (_task_detail(session, task["id"]).get("markdown_description") or "")
+    horse = _horse_name(task)
+    if not horse:
+        # Older experiments predate the Animal field: "Qu: Feed increase …"
+        m = re.match(r"^([A-Z][\w' ]{0,20}?):\s", task.get("name") or "")
+        if m and m.group(1).lower() != "experiment":
+            horse = m.group(1).strip()
+    outcome, outcome_date = _outcome(md)
+    status = _status(task)
+    ended = task.get("due_date") or task.get("date_closed") or task.get("date_done") or task.get("date_updated")
+    return {
+        "id": task.get("id"),
+        "horse": horse,
+        "title": _result_title(task.get("name"), horse),
+        "status": status,
+        "verdict": ("worked" if "worked" in status and "not" not in status and "didn" not in status
+                    else "didnt" if ("not" in status or "didn" in status or "failed" in status)
+                    else "inconclusive" if "inconclusive" in status
+                    else "done"),
+        "target_symptom": (_raw_value(task, F_TARGET_SYMPTOM) or "").strip(),
+        "start_date": task.get("start_date"),
+        "end_date": ended,
+        "outcome": outcome,
+        "outcome_date": outcome_date,
+    }
+
+
 PLAN_TITLE = re.compile(r"workout plan", re.I)
 # The weekly GPW emails, saved as PDFs: "Welcome to Week 2 of ...",
 # "Hind End 4 Week Workout Plan Week 3.pdf", "... Welcome.pdf".
@@ -409,6 +489,7 @@ class _ExperimentsCache:
     def __init__(self):
         self.lock = threading.Lock()
         self.programs = []
+        self.results = []
         self.fetched_at = 0.0
         self.error = None
         self.refreshing = False
@@ -419,11 +500,14 @@ class _ExperimentsCache:
     def snapshot(self):
         with self.lock:
             return {
-                "live": bool(self.programs),
+                # A successful fetch with nothing active is still live — the
+                # page must not fall back to the bundled programs then.
+                "live": bool(self.fetched_at),
                 "fetched_at": self.fetched_at,
                 "age_seconds": round(time.time() - self.fetched_at, 1) if self.fetched_at else None,
                 "error": self.error,
                 "programs": [dict(p, horses=list(p["horses"])) for p in self.programs],
+                "results": [dict(r) for r in self.results],
             }
 
     def refresh(self):
@@ -526,8 +610,22 @@ class _ExperimentsCache:
                 programs.append(g)
             programs.sort(key=lambda p: p["target_symptom"])
 
+            results = []
+            try:
+                for t in _fetch_finished_tasks(session):
+                    try:
+                        results.append(_to_result(session, t))
+                    except Exception as exc:
+                        log.warning("experiment result for %s failed: %s", t.get("id"), exc)
+                results.sort(key=lambda r: (int(r["end_date"] or 0), r["horse"] or ""), reverse=True)
+            except Exception as exc:
+                log.warning("finished experiments fetch failed: %s", exc)
+                with self.lock:
+                    results = list(self.results)
+
             with self.lock:
                 self.programs = programs
+                self.results = results
                 self.fetched_at = time.time()
                 self.error = None
             log.info("experiments refresh ok: %d programs", len(programs))
@@ -564,4 +662,5 @@ def experiments_payload():
         "fetched_at": snap["fetched_at"],
         "age_seconds": snap["age_seconds"],
         "programs": snap["programs"],
+        "results": snap["results"],
     }

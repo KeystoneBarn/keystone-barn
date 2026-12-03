@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import {
-  STATIC_PROGRAMS, TIMELINE, COMING_NEXT,
+  STATIC_PROGRAMS, TIMELINE,
   mergeLivePrograms,
 } from "./experimentsData";
 import { useExperiments } from "./useExperiments";
@@ -277,26 +277,6 @@ function Timeline() {
   );
 }
 
-function ComingNext({ onGuide }) {
-  return (
-    <div className="exp-coming">
-      {COMING_NEXT.map((c) => (
-        <div className="exp-coming-card" key={c.title}>
-          <span className="exp-coming-badge">{c.badge}</span>
-          <h4 className="exp-coming-title">{c.title}</h4>
-          <p className="exp-coming-blurb">{c.blurb}</p>
-          <p className="exp-coming-status">{c.status}</p>
-          {c.guide && onGuide && (
-            <button className="exp-coming-link" onClick={() => onGuide(c.guide)}>
-              Open the Sure Foot guide →
-            </button>
-          )}
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function WeekCard({ week, weekIndex, program, workoutsOn, expanded, onToggle, todayName, isCurrentWeek }) {
   const color = weekColor(week.num);
   return (
@@ -542,31 +522,94 @@ function ProgramCard({ program }) {
   );
 }
 
+const VERDICT = {
+  worked: { label: "Worked", cls: "worked" },
+  didnt: { label: "Didn't work", cls: "didnt" },
+  inconclusive: { label: "Inconclusive", cls: "inconclusive" },
+  done: { label: "Done", cls: "done" },
+};
+const RESULTS_SHOWN = 12;
+const fmtMonth = (ms) => new Date(Number(ms)).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+
+function ResultRow({ r }) {
+  const v = VERDICT[r.verdict] || VERDICT.done;
+  return (
+    <div className="exp-result">
+      <div className="exp-result-top">
+        <span className={`exp-verdict exp-verdict-${v.cls}`}>{v.label}</span>
+        <span className="exp-result-title">
+          {r.horse && <strong>{r.horse}: </strong>}{r.title}
+        </span>
+      </div>
+      {r.outcome && <p className="exp-result-outcome">{r.outcome}</p>}
+      <p className="exp-result-when">
+        {r.end_date ? `Ended ${fmtMonth(r.end_date)}` : ""}
+        {r.outcome_date ? `${r.end_date ? " · " : ""}Written up ${r.outcome_date}` : ""}
+      </p>
+    </div>
+  );
+}
+
+function Results({ results }) {
+  const [showAll, setShowAll] = useState(false);
+  if (!results?.length) return null;
+  const shown = showAll ? results : results.slice(0, RESULTS_SHOWN);
+  return (
+    <div className="exp-card exp-results" style={{ marginBottom: 16 }}>
+      <div className="exp-head">
+        <span className="exp-icon">📋</span>
+        <div className="exp-title-wrap">
+          <h3 className="exp-title">Results</h3>
+          <p className="exp-goal">Finished experiments, newest first, with the outcome written on each one.</p>
+        </div>
+      </div>
+      <div className="exp-results-list">
+        {shown.map((r) => <ResultRow key={r.id} r={r} />)}
+      </div>
+      {results.length > RESULTS_SHOWN && (
+        <button className="exp-results-more" onClick={() => setShowAll(!showAll)}>
+          {showAll ? "Show fewer" : `Show all ${results.length}`}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function Experiments({ onGuide }) {
-  const { programs: livePrograms, live } = useExperiments();
+  const { programs: livePrograms, results, live } = useExperiments();
   const programs = mergeLivePrograms(STATIC_PROGRAMS, livePrograms, live);
 
   return (
     <div className="bk-wrap">
       <div className="bk-intro">
         <h2 style={{ margin: 0, fontSize: 22, letterSpacing: "-0.02em", fontWeight: 700 }}>
-          🧪 Active Training Programs
+          🧪 Experiments
         </h2>
         <p className="prose" style={{ margin: "6px 0 0" }}>
           Everything here comes live from ClickUp's Experiments list: which programs
           are running and who's on them, the day-by-day plan read from the GPW PDF
-          attached to each task, the weekly focus, and the session log from comments.
+          attached to each task, the weekly focus, the session log from comments,
+          and the results of the ones that have finished.
           {!live && " (Showing the last known snapshot — live feed unavailable.)"}
         </p>
       </div>
 
-      <Timeline />
+      {programs.length > 0 ? (
+        <>
+          <Timeline />
+          {programs.map((p) => (
+            <ProgramCard key={p.id} program={p} />
+          ))}
+        </>
+      ) : (
+        <div className="exp-card" style={{ marginBottom: 16 }}>
+          <p className="prose" style={{ margin: 0, padding: "14px", fontStyle: "italic", color: "var(--ink-3)" }}>
+            No experiments running right now.
+          </p>
+        </div>
+      )}
 
-      {programs.map((p) => (
-        <ProgramCard key={p.id} program={p} />
-      ))}
-
-      <ComingNext onGuide={onGuide} />
+      <Results results={results} />
     </div>
   );
 }

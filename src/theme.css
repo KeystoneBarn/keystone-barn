@@ -732,6 +732,27 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .exp-cheat { padding: 0 14px 14px; }
 
+/* finished experiments */
+.exp-results { border-left-color: var(--ink-3); }
+.exp-results-list { padding: 0 14px 6px; }
+.exp-result { padding: 10px 0; border-top: 1px dashed var(--rule-2); }
+.exp-result-top { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.exp-result-title { font-size: 14.5px; color: var(--ink); }
+.exp-result-outcome { margin: 5px 0 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+.exp-result-when { margin: 4px 0 0; font-size: 12px; color: var(--ink-3); }
+.exp-verdict {
+  flex: none; font-family: "Archivo Narrow", sans-serif; font-weight: 700; font-size: 11.5px;
+  letter-spacing: 0.06em; text-transform: uppercase; border-radius: 2px; padding: 2px 7px; border: 1px solid;
+}
+.exp-verdict-worked { color: #166534; background: #ecfdf3; border-color: #9fd8b4; }
+.exp-verdict-didnt { color: #991b1b; background: #fef2f2; border-color: #f1b0b0; }
+.exp-verdict-inconclusive { color: #854d0e; background: #fefce8; border-color: #e5d27a; }
+.exp-verdict-done { color: var(--ink-2); background: var(--limewash); border-color: var(--rule); }
+.exp-results-more {
+  margin: 0 14px 14px; padding: 6px 12px; font: inherit; font-size: 13.5px; font-weight: 600;
+  background: var(--limewash); border: 1px solid var(--rule); border-radius: 3px; cursor: pointer; color: var(--ink);
+}
+
 /* written protocol (programs without a GPW grid) */
 .exp-details { padding: 0 14px 14px; }
 .exp-sec { border-top: 1px solid var(--rule-2); padding: 10px 0 4px; }
