@@ -67,7 +67,8 @@ def _day(ms):
 
 
 def _plain(text):
-    text = IMG.sub("", text or "")
+    text = re.sub(r"\\([\\`*_{}\[\]()#+\-.!|])", r"\1", text or "")  # markdown escapes: "1\." -> "1."
+    text = IMG.sub("", text)
     text = LINK.sub(lambda m: m.group(1), text)
     text = URL.sub("", text)
     text = re.sub(r"[*_`]+", "", text)
@@ -99,10 +100,21 @@ def _summary(markdown, lines):
     m = NEXT_TIME.search(markdown or "")
     if m:
         return _plain(m.group(1))
-    for ln in lines:
-        if not ln.get("h") and len(ln["t"]) > 3:
-            t = ln["t"].lstrip("• ")
-            return t if len(t) <= 220 else t[:217].rsplit(" ", 1)[0] + "…"
+    body = [ln["t"].lstrip("• ") for ln in lines if not ln.get("h")]
+    for i, t in enumerate(body):
+        if len(t) <= 3:
+            continue
+        if t.endswith(":") and len(t) <= 30:
+            # a label like "REASON:" -> "Reason: <the points under it>"
+            points = []
+            for nxt in body[i + 1:]:
+                if nxt.endswith(":") and len(nxt) <= 30:
+                    break
+                points.append(re.sub(r"^\d+[.)]\s*", "", nxt))
+            if not points:
+                continue
+            t = t[:-1].strip().capitalize() + ": " + "; ".join(points)
+        return t if len(t) <= 220 else t[:217].rsplit(" ", 1)[0] + "…"
     return None
 
 
