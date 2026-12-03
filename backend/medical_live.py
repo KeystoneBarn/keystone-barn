@@ -67,7 +67,7 @@ def _day(ms):
 
 
 def _plain(text):
-    text = re.sub(r"\\([\\`*_{}\[\]()#+\-.!|])", r"\1", text or "")  # markdown escapes: "1\." -> "1."
+    text = re.sub(r"\\([\\`*_{}\[\]()#+\-.!|~<>=])", r"\1", text or "")  # markdown escapes: "1\." -> "1."
     text = IMG.sub("", text)
     text = LINK.sub(lambda m: m.group(1), text)
     text = URL.sub("", text)
