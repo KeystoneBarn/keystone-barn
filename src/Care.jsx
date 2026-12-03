@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { HORSE_COLOR } from "./data";
 import { useWeights } from "./useWeights";
+import WeightChart from "./WeightChart";
 import { CARE_CATEGORIES, STATUS_LABEL, byMostOverdue, careRowsFor } from "./careConfig";
 
 const API = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.DEV)
@@ -138,6 +139,8 @@ export default function Care() {
           </button>
         ))}
       </div>
+
+      {cat === "weight" && <WeightChart />}
 
       {!live && <p className="hx-empty">Care records load from ClickUp; they aren't available right now.</p>}
 
