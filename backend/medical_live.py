@@ -182,11 +182,69 @@ def build(tasks_by_kind):
             "summary": _summary(md, lines) or (f"Doses on {', '.join(d[5:].replace('-', '/') for d in dates)}" if dates else None),
             "lines": lines, "open": False,
         })
+    return _collapse_recurring(singles)
+
+
+def _today():
+    return (datetime.now(timezone.utc) + BARN_UTC_OFFSET).strftime("%Y-%m-%d")
+
+
+def _base(title):
+    """'IM Prascend (0.25ml)' / 'IV Legend series' / 'IV Legend Loading · 3 doses' -> 'im prascend' / 'iv legend'."""
+    t = re.sub(r"\s*\(.*?\)", "", title)
+    t = re.sub(r"\s*·.*$", "", t)
+    t = re.sub(r"\s*\b(series|loading)\b", "", t, flags=re.I)
+    return re.sub(r"\s+", " ", t).strip().lower()
+
+
+def _every(days):
+    if days <= 10:
+        return f"about every {days} days"
+    weeks = round(days / 7)
+    if weeks < 6:
+        return f"about every {weeks} weeks"
+    return f"about every {round(days / 30.4)} months"
+
+
+def _collapse_recurring(entries):
+    """Drop future (scheduled) entries; fold anything given 3+ times into one line."""
+    today = _today()
+    past = [e for e in entries if not e["date"] or e["date"] <= today]
+    groups = {}
+    for e in past:
+        groups.setdefault((e["horse"], _base(e["title"])), []).append(e)
     out = {}
-    for e in singles:
-        out.setdefault(e["horse"], []).append(e)
+    for (horse, _), es in groups.items():
+        if len(es) < 3:
+            for e in es:
+                out.setdefault(horse, []).append(e)
+            continue
+        es.sort(key=lambda e: e["date"] or "")
+        # a "... series" parent isn't a dose of its own
+        dates = [e["date"] for e in es if e["date"] and not re.search(r"\bseries\b", e["title"], re.I)]
+        name = re.sub(r"\s*\(.*?\)", "", re.sub(r"\s*·.*$", "", min((e["title"] for e in es), key=len)))
+        name = re.sub(r"\s*\b(series|loading)\b", "", name, flags=re.I).strip()
+        gaps = [
+            (datetime.fromisoformat(b) - datetime.fromisoformat(a)).days
+            for a, b in zip(dates, dates[1:])
+            if b != a
+        ]
+        gaps.sort()
+        every = _every(gaps[len(gaps) // 2]) if gaps else None
+        last = dates[-1] if dates else None
+        variants = sorted({e["title"] for e in es})
+        out.setdefault(horse, []).append({
+            "horse": horse, "kind": es[-1]["kind"],
+            "title": f"{name} · given {len(dates)} times",
+            "date": dates[0] if dates else None, "end": last,
+            "summary": "Recurring" + (f", {every}" if every else "") + (f". Last given {last[5:7]}/{last[8:]}/{last[:4]}" if last else ""),
+            "lines": ([{"h": True, "t": "Recorded as"}] + [{"t": v} for v in variants] if len(variants) > 1 else [])
+                     + [{"h": True, "t": "Dates"}, {"t": ", ".join(f"{d[5:7]}/{d[8:]}/{d[2:4]}" for d in dates)}],
+            "open": any(e["open"] for e in es),
+            "recurring": True,
+        })
     for es in out.values():
-        es.sort(key=lambda e: e["date"] or "", reverse=True)
+        es.sort(key=lambda e: e.get("end") or e["date"] or "", reverse=True)
     return out
 
 

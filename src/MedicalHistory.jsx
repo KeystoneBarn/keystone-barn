@@ -44,7 +44,7 @@ export default function MedicalHistory() {
         const hay = [e.horse, e.kind, e.title, e.summary, ...(e.lines || []).map((l) => l.t)].join(" ").toLowerCase();
         return words.every((w) => hay.includes(w));
       })
-      .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+      .sort((a, b) => (b.end || b.date || "").localeCompare(a.end || a.date || ""));
   }, [data, horse, horses, q]);
 
   if (!data) {
