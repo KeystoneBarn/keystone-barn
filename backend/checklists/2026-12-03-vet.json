@@ -1,0 +1,60 @@
+{
+  "eyebrow": "Keystone Barn · Thu Dec. 3, 2026",
+  "title": "Farrier films & rechecks",
+  "subtitle": "Dr. Jon Engstrom · Hugo first, then Tammy and Qu",
+  "groups": [
+    {
+      "name": "Hugo", "tag": "Top priority", "meta": "Low left-front heel · 1315# on 12/1",
+      "items": [
+        {"id": "hugo-films", "title": "Hoof films with the farriers"},
+        {"id": "hugo-specs", "title": "Write down exact shoe specs", "detail": "Material, heel support past heel bulbs, toe breakover, who does it and when"},
+        {"id": "hugo-injections", "title": "Check response to 10/21 injections", "detail": "Both hocks and both medial stifles"},
+        {"id": "hugo-coffin", "title": "Coffin joint injection: yes or no", "detail": "If yes, which joint and when"}
+      ]
+    },
+    {
+      "name": "Tammy", "tag": "Top priority", "meta": "Still off 11/28 · 1115# on 12/1",
+      "items": [
+        {"id": "tammy-limp", "title": "Look at the limp", "detail": "LF knee flagged after the 10/25 fall; RF shoulder suspected 11/28. Neither confirmed"},
+        {"id": "tammy-hoof", "title": "Look at the chipped RF hoof", "detail": "Farrier plan?"},
+        {"id": "tammy-appetite", "title": "Appetite update", "detail": "Ate all feed 11/27 and 11/28; diarrhea cleared by 11/28"}
+      ]
+    },
+    {
+      "name": "Qu", "tag": "High", "meta": "Walk-only · 1585# on 12/1",
+      "items": [
+        {"id": "qu-fetlock", "title": "Recheck LH fetlock after Renovo", "detail": "Repeat ultrasound useful?"},
+        {"id": "qu-walk", "title": "Walk-only plan", "detail": "Keep it? What would trigger adding trot?"}
+      ]
+    },
+    {
+      "name": "Dahlia", "tag": "If time", "meta": "Full workup, or book a separate day",
+      "items": [
+        {"id": "dahlia-exam", "title": "Back, hocks, sternum, poll and upper neck", "detail": "Head carriage: ears left, nose right"},
+        {"id": "dahlia-left", "title": "Review left-side stiffness and reactions", "detail": "Pulling back, girth and mounting block, 11/18 kick-out; Dr. Hal 11/29: left rib/flank spasm and swelling"},
+        {"id": "dahlia-hocks", "title": "Hock injections worth it given the spurs?"}
+      ]
+    },
+    {
+      "name": "Ulyssa", "tag": "Discuss", "meta": "Cough plan, even without an exam slot",
+      "items": [
+        {"id": "ulyssa-cough", "title": "Next step for the cough", "detail": "Lungs good 11/24, still coughing at start of work 11/28, no change on oral Dex. Mild asthma? BAL? Inhaled steroid? Kenalog worth considering?"}
+      ]
+    },
+    {
+      "name": "Lab reports", "tag": "Before Jon leaves", "meta": "Get the originals sent to Meghann",
+      "items": [
+        {"id": "lab-nov24", "title": "Nov. 24 bloodwork reports", "detail": "Avelin CBC/chem incl. Na/Cl · Tammy CBC/chem · DeNozzo and Ratatouille baseline CBC/chem · Dahlia platelets (citrate + smear)"},
+        {"id": "lab-qu-t4", "title": "Qu T4", "detail": "Confirm it was drawn; send the result if so"},
+        {"id": "lab-fecals", "title": "All 11 fecal egg counts", "detail": "Hugo's is already on file; send any missing"},
+        {"id": "lab-pending", "title": "Anything not ready: expected date and who sends it"},
+        {"id": "lab-avelin", "title": "Avelin's 11/15 bloodwork and ultrasound report"},
+        {"id": "lab-acth", "title": "When can ACTH testing resume?"}
+      ]
+    }
+  ],
+  "contacts": [
+    {"label": "Farriers: Krystyna & Maria Eischens", "phone": "763-482-6069"},
+    {"label": "Chiro: Dr. Hal Brown", "phone": "651-247-1769"}
+  ]
+}

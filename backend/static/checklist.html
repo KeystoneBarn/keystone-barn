@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keystone Barn Checklist</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --olive:#5B6236; --cream:#F5F0E6; --card:#FBF8F1; --sienna:#A0522D; --slate:#4A4A4A; --line:#E6DFD0; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--cream); color:var(--slate); font-family:"Source Sans 3",Lato,sans-serif; font-size:17px; }
+  header { background:var(--olive); color:var(--cream); padding:22px 18px 18px; }
+  .wrap { max-width:640px; margin:0 auto; }
+  .eyebrow { font-size:14px; opacity:.85; }
+  h1 { font-family:"Playfair Display",serif; font-size:28px; margin:6px 0 4px; }
+  .sub { font-size:15px; opacity:.9; }
+  .status { font-size:14px; margin-top:10px; opacity:.9; }
+  .who { position:sticky; top:0; z-index:5; background:var(--cream); border-bottom:1px solid var(--line); padding:10px 18px; }
+  .who .wrap { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .who span { font-size:15px; }
+  .chip { border:1.5px solid var(--olive); background:transparent; color:var(--olive); border-radius:999px; padding:6px 14px; font:600 15px "Source Sans 3",sans-serif; cursor:pointer; }
+  .chip.on { background:var(--olive); color:var(--cream); }
+  .who.needed { background:#F3E4D8; }
+  main { padding:14px 12px 40px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; margin:0 0 14px; overflow:hidden; }
+  .card-h { padding:14px 16px 8px; display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+  .card-h h2 { font-family:"Playfair Display",serif; font-size:22px; margin:0; color:var(--olive); display:inline; }
+  .tag { display:inline-block; background:var(--sienna); color:#fff; font-size:12px; font-weight:600; border-radius:6px; padding:2px 8px; margin-left:6px; vertical-align:4px; }
+  .meta { font-size:14px; margin-top:4px; }
+  .count { flex:none; border:2px solid var(--line); border-radius:999px; font-size:13px; font-weight:600; padding:5px 9px; }
+  .count.full { border-color:var(--olive); color:var(--olive); }
+  .item { border-top:1px solid var(--line); padding:12px 16px; }
+  .row { display:flex; gap:12px; align-items:flex-start; }
+  .box { flex:none; width:28px; height:28px; border-radius:50%; border:2px solid var(--slate); background:transparent; cursor:pointer; margin-top:1px; color:#fff; font-size:16px; line-height:24px; padding:0; }
+  .item.done .box { background:var(--olive); border-color:var(--olive); }
+  .item.done .title { text-decoration:line-through; opacity:.65; }
+  .title { font-size:17px; color:#2c2c2c; }
+  .detail { font-size:14.5px; margin-top:3px; }
+  .by { font-size:13.5px; color:var(--olive); font-weight:600; margin-top:4px; }
+  .notes { margin:8px 0 0 40px; }
+  .note { background:#fff; border-left:3px solid var(--sienna); border-radius:6px; padding:6px 10px; margin-bottom:6px; font-size:15px; white-space:pre-wrap; }
+  .note small { display:block; color:#8a8a8a; font-size:12.5px; margin-top:2px; }
+  .addbtn { background:none; border:none; color:var(--sienna); font:600 14px "Source Sans 3",sans-serif; padding:6px 0 0; cursor:pointer; }
+  .noteform { display:flex; gap:6px; margin-top:6px; }
+  .noteform textarea { flex:1; font:15px "Source Sans 3",sans-serif; border:1px solid var(--line); border-radius:8px; padding:8px; min-height:44px; resize:vertical; }
+  .noteform button { background:var(--sienna); color:#fff; border:none; border-radius:8px; padding:0 14px; font-weight:600; cursor:pointer; }
+  .general .notes { margin-left:0; }
+  .general { padding-bottom:12px; }
+  .general .inner { padding:0 16px; }
+  footer { font-size:14px; padding:0 6px; line-height:1.7; }
+  footer a { color:var(--olive); }
+  .tagline { text-align:center; font-family:"Playfair Display",serif; font-style:italic; color:var(--olive); margin-top:18px; }
+  .err { background:#F3E4D8; color:var(--sienna); padding:10px 14px; border-radius:10px; margin-bottom:12px; display:none; }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="eyebrow" id="eyebrow"></div>
+  <h1 id="title">Loading…</h1>
+  <div class="sub" id="subtitle"></div>
+  <div class="status" id="status"></div>
+</div></header>
+<div class="who" id="whoBar"><div class="wrap" id="whoWrap"><span>I am:</span></div></div>
+<main><div class="wrap">
+  <div class="err" id="err"></div>
+  <div id="groups"></div>
+  <div class="card general" id="generalCard" style="display:none">
+    <div class="card-h"><div><h2>General notes</h2><div class="meta">Anything that doesn't fit one item</div></div></div>
+    <div class="inner"><div class="notes" id="generalNotes"></div></div>
+  </div>
+  <footer id="footer"></footer>
+  <div class="tagline">Raising horses. Raising each other.</div>
+</div></main>
+
+<script>
+const LIST_ID = decodeURIComponent(location.pathname.split("/").filter(Boolean).pop());
+const API = "/api/checklists/" + encodeURIComponent(LIST_ID);
+let state = null, me = null;
+const openForms = new Set();   // item ids with an open note box
+const drafts = {};             // unsent note text, kept across refreshes
+
+try { me = localStorage.getItem("kb-checklist-who"); } catch (e) {}
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+function fmt(ts) {
+  return new Date(ts * 1000).toLocaleString([], { weekday:"short", hour:"numeric", minute:"2-digit" });
+}
+function showErr(msg) {
+  const e = document.getElementById("err");
+  e.textContent = msg; e.style.display = msg ? "block" : "none";
+}
+
+function renderWho() {
+  const w = document.getElementById("whoWrap");
+  w.querySelectorAll(".chip").forEach(c => c.remove());
+  state.people.forEach(p => {
+    const b = el("button", "chip" + (p === me ? " on" : ""), p);
+    b.onclick = () => { me = p; try { localStorage.setItem("kb-checklist-who", p); } catch (e) {} renderWho(); showErr(""); };
+    w.appendChild(b);
+  });
+  document.getElementById("whoBar").classList.toggle("needed", !me);
+}
+
+function needMe() {
+  if (me) return true;
+  showErr("Tap your name at the top first, so everyone knows who checked it.");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  document.getElementById("whoBar").classList.add("needed");
+  return false;
+}
+
+async function post(path, body) {
+  const r = await fetch(API + path, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) { let m = "Didn't save. Try again."; try { m = (await r.json()).detail || m; } catch (e) {} throw new Error(m); }
+}
+
+async function toggle(itemId) {
+  if (!needMe()) return;
+  const done = !state.checks[itemId];
+  try { await post("/check", { item_id:itemId, done, who:me }); showErr(""); await load(); }
+  catch (e) { showErr(e.message); }
+}
+
+async function sendNote(itemId) {
+  if (!needMe()) return;
+  const text = (drafts[itemId] || "").trim();
+  if (!text) return;
+  try {
+    await post("/notes", { item_id:itemId, who:me, text });
+    drafts[itemId] = ""; if (itemId !== "_general") openForms.delete(itemId);
+    showErr(""); await load();
+  } catch (e) { showErr(e.message); }
+}
+
+function noteBlock(itemId, alwaysOpen) {
+  const box = el("div", "notes");
+  state.notes.filter(n => n.item_id === itemId).forEach(n => {
+    const d = el("div", "note", n.text);
+    d.appendChild(el("small", null, n.who + " · " + fmt(n.at)));
+    box.appendChild(d);
+  });
+  if (alwaysOpen || openForms.has(itemId)) {
+    const f = el("div", "noteform");
+    const ta = el("textarea");
+    ta.placeholder = "Jot a note…";
+    ta.value = drafts[itemId] || "";
+    ta.oninput = () => { drafts[itemId] = ta.value; };
+    const b = el("button", null, "Add");
+    b.onclick = () => sendNote(itemId);
+    f.append(ta, b); box.appendChild(f);
+  } else {
+    const a = el("button", "addbtn", "+ Note");
+    a.onclick = () => { openForms.add(itemId); render(); };
+    box.appendChild(a);
+  }
+  return box;
+}
+
+function render() {
+  // don't rebuild while someone is typing in a note box
+  const active = document.activeElement;
+  if (active && active.tagName === "TEXTAREA") return;
+
+  const L = state.list;
+  document.getElementById("eyebrow").textContent = L.eyebrow || "";
+  document.getElementById("title").textContent = L.title || "";
+  document.getElementById("subtitle").textContent = L.subtitle || "";
+  document.title = (L.title || "Checklist") + " · Keystone Barn";
+
+  const all = L.groups.flatMap(g => g.items);
+  const doneCount = all.filter(i => state.checks[i.id]).length;
+  document.getElementById("status").textContent = "● Syncs live · " + doneCount + " of " + all.length + " done";
+
+  const root = document.getElementById("groups");
+  root.replaceChildren();
+  L.groups.forEach(g => {
+    const card = el("div", "card");
+    const h = el("div", "card-h");
+    const left = el("div");
+    left.appendChild(el("h2", null, g.name));
+    if (g.tag) left.appendChild(el("span", "tag", g.tag));
+    if (g.meta) left.appendChild(el("div", "meta", g.meta));
+    const n = g.items.filter(i => state.checks[i.id]).length;
+    h.append(left, el("div", "count" + (n === g.items.length ? " full" : ""), n + "/" + g.items.length));
+    card.appendChild(h);
+
+    g.items.forEach(it => {
+      const c = state.checks[it.id];
+      const row = el("div", "item" + (c ? " done" : ""));
+      const r = el("div", "row");
+      const box = el("button", "box", c ? "✓" : "");
+      box.setAttribute("aria-label", (c ? "Uncheck " : "Check ") + it.title);
+      box.onclick = () => toggle(it.id);
+      const txt = el("div");
+      txt.appendChild(el("div", "title", it.title));
+      if (it.detail) txt.appendChild(el("div", "detail", it.detail));
+      if (c) txt.appendChild(el("div", "by", "✓ " + c.who + " · " + fmt(c.at)));
+      r.append(box, txt);
+      row.append(r, noteBlock(it.id, false));
+      card.appendChild(row);
+    });
+    root.appendChild(card);
+  });
+
+  document.getElementById("generalCard").style.display = "";
+  document.getElementById("generalNotes").replaceChildren(...noteBlock("_general", true).childNodes);
+
+  const f = document.getElementById("footer");
+  f.replaceChildren();
+  (L.contacts || []).forEach(ct => {
+    const line = el("div", null, ct.label + " · ");
+    const a = el("a", null, ct.phone);
+    a.href = "tel:" + String(ct.phone).replace(/[^0-9+]/g, "");
+    line.appendChild(a); f.appendChild(line);
+  });
+}
+
+async function load() {
+  try {
+    const r = await fetch(API, { cache:"no-store" });
+    if (!r.ok) throw new Error(r.status === 404 ? "This checklist doesn't exist." : "Can't reach the barn site.");
+    state = await r.json();
+    renderWho(); render();
+  } catch (e) {
+    if (!state) document.getElementById("title").textContent = "Couldn't load";
+    showErr(e.message);
+  }
+}
+
+load();
+setInterval(() => { if (!document.hidden) load(); }, 5000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+</script>
+</body>
+</html>

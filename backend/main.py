@@ -28,6 +28,7 @@ import contacts_live
 import care_live
 import tasks_live
 import approvals
+from checklist import router as checklist_router
 
 app = FastAPI(title="Horse Locations")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -551,6 +552,9 @@ def remove_note(note_id: int):
     conn.close()
     return {"ok": True}
 
+
+# Shared checklists (/checklist/<id>); must be registered before the "/" mount.
+app.include_router(checklist_router)
 
 FRONTEND_DIST = os.path.join(os.path.dirname(__file__), "static")
 if os.path.isdir(FRONTEND_DIST):
