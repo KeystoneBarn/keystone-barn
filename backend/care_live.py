@@ -69,6 +69,52 @@ def _vaccines(task):
     return []
 
 
+# Bodywork findings, from the description Brain/Record Wrangler writes on each
+# "<Horse>: Chiro Dr. Hal" task: bullets ("*   **Cervical (neck):** Adjusted C3 L")
+# and plain paragraphs ("Recurring vs. 10/23: ...") before the first "* * *"
+# divider. The generated diagram image is skipped: ClickUp's attachment host
+# refuses the server, so the site can't show it.
+_HR = re.compile(r"^\s*(\*\s*){3,}$|^\s*-{3,}\s*$")
+_BULLET = re.compile(r"^\s*[*\-]\s+(.*)$")
+_MD_LINK = re.compile(r"\[([^\]]*)\]\(([^)]+)\)")
+
+
+def _md_plain(text):
+    text = _MD_LINK.sub(lambda m: m.group(1), text)
+    text = re.sub(r"[*_`]+", "", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def bodywork_notes(markdown):
+    """-> {"findings": [{label, text}], "comments": [str]} or None."""
+    findings, comments = [], []
+    for line in (markdown or "").splitlines():
+        if _HR.match(line):
+            break
+        s = line.strip()
+        if not s or s.startswith("!["):
+            continue
+        b = _BULLET.match(line)
+        if b:
+            text = _md_plain(b.group(1))
+            label, sep, rest = text.partition(":")
+            if sep and len(label) <= 40 and rest.strip():
+                findings.append({"label": label.strip(), "text": rest.strip()})
+            elif text:
+                findings.append({"label": None, "text": text})
+            continue
+        if s.startswith("#") or (s.startswith("**") and s.rstrip(":").endswith("**")):
+            continue  # headings like "Key Chiropractic Areas Highlighted"
+        if s.startswith("_") and s.endswith("_"):
+            continue  # "_Transcribed from Dr. Hal's handwritten form..._"
+        text = _md_plain(s)
+        if text:
+            comments.append(text)
+    if not findings and not comments:
+        return None
+    return {"findings": findings, "comments": comments}
+
+
 def _day(ms):
     """ClickUp due date (ms) -> 'YYYY-MM-DD' on the barn's calendar."""
     dt = datetime.fromtimestamp(int(ms) / 1000, tz=timezone.utc) + BARN_UTC_OFFSET
@@ -125,6 +171,10 @@ class _CareCache:
                         recs = [{**base, "product": v} for v in _vaccines(t)]
                     else:
                         recs = [{**base, "product": _dropdown_name(t, F_PRODUCT)}]
+                    if cat == "bodywork":
+                        notes = bodywork_notes(t.get("markdown_description"))
+                        if notes:
+                            recs[0]["notes"] = notes
                     records.setdefault(horse, {}).setdefault(cat, []).extend(recs)
             for cats in records.values():
                 for recs in cats.values():

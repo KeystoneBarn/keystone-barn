@@ -1310,9 +1310,19 @@ a.bb-contact .bb-phone { white-space: nowrap; }   /* a number never breaks; long
 .cr-row[data-status="red"] .cr-due { color: #b8322a; font-weight: 600; }
 .cr-next { font-family: "Archivo Narrow", sans-serif; font-size: 13px; color: #1f4f7a; white-space: nowrap; text-align: right; }
 .cr-big .cr-row { padding: 10px 0; font-size: 15.5px; }
+.cr-extra { grid-column: 2 / -1; margin-top: 4px; font-size: 14.5px; }
+.cr-extra summary { cursor: pointer; color: var(--iodine); font-weight: 600; font-size: 14px; }
+.cr-comment { margin: 6px 0; padding: 6px 10px; background: #fff; border-left: 3px solid var(--iodine); border-radius: 6px; }
+.cr-findings { margin: 6px 0 2px; }
+.cr-findings > div { padding: 3px 0; border-top: 1px dotted var(--rule); }
+.cr-findings > div:first-child { border-top: 0; }
+.cr-findings dt { display: inline; font-weight: 600; }
+.cr-findings dt::after { content: ": "; }
+.cr-findings dd { display: inline; margin: 0; color: var(--ink-2); }
 @media (max-width: 520px) {
   .cr-row { grid-template-columns: 12px minmax(0, 1fr) auto; }
   .cr-when { grid-column: 2 / -1; grid-row: 2; }
+  .cr-extra { grid-row: 3; }
 }
 
 /* ---------------------------------------------------------- tasks (horse × day) */

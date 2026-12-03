@@ -31,7 +31,31 @@ export function useCare() {
   return { records: data?.records || {}, live: !!data?.live };
 }
 
-function CareRow({ row, label, color, lb }) {
+// Bodywork: the latest visit's findings, transcribed from Dr. Hal's form in ClickUp.
+function BodyworkNotes({ recs }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const rec = (recs || []).filter((r) => r.notes && r.date <= today).slice(-1)[0];
+  const n = rec?.notes;
+  if (!n) return null;
+  const when = new Date(rec.date + "T12:00").toLocaleDateString([], { month: "short", day: "numeric" });
+  const who = rec.product === "Dr. Hal" ? "Dr. Hal's notes" : "Bodywork notes";
+  return (
+    <details className="cr-extra">
+      <summary>{who} · {when}</summary>
+      {n.comments.map((c, i) => <p key={i} className="cr-comment">{c}</p>)}
+      <dl className="cr-findings">
+        {n.findings.map((f, i) => (
+          <div key={i}>
+            {f.label && <dt>{f.label}</dt>}
+            <dd>{f.text}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}
+
+function CareRow({ row, label, color, lb, children }) {
   return (
     <li className="cr-row" data-status={row.status}>
       <span className="cr-dot" title={STATUS_LABEL[row.status]} />
@@ -51,6 +75,7 @@ function CareRow({ row, label, color, lb }) {
           <span>Next {row.nextText}</span>
         )}
       </span>
+      {children}
     </li>
   );
 }
@@ -122,7 +147,9 @@ export default function Care() {
           <ul className="cr-list cr-big">
             {g.rows.map((r) => (
               <CareRow key={r.horse} row={r} label={r.horse} color={HORSE_COLOR[r.horse]}
-                lb={cat === "weight" && weightsLive ? weights[r.horse] : null} />
+                lb={cat === "weight" && weightsLive ? weights[r.horse] : null}>
+                {cat === "bodywork" && <BodyworkNotes recs={records[r.horse]?.bodywork} />}
+              </CareRow>
             ))}
           </ul>
         </section>
