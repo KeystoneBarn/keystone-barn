@@ -86,8 +86,46 @@ function useNavHidden() {
   return hidden;
 }
 
+// The open tab lives in the address (#care/weight), so a copied link opens
+// the same spot. The home-screen app has no address bar, hence CopyLink.
+const TAB_IDS = ["board", "blankets", "products", "horses", "buckets", "tack", "experiments", "paddocks", "therapies", "care", "vet"];
+const tabFromHash = () => {
+  const t = window.location.hash.replace(/^#/, "").split("/")[0];
+  return TAB_IDS.includes(t) ? t : "board";
+};
+
+function CopyLink() {
+  const [done, setDone] = useState(false);
+  const copy = async () => {
+    const url = window.location.href;
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      try { if (navigator.share) { await navigator.share({ url }); return; } } catch { return; }
+      window.prompt("Copy this link:", url);
+      return;
+    }
+    setDone(true);
+    setTimeout(() => setDone(false), 2000);
+  };
+  return (
+    <button className="sign-link" onClick={copy} aria-label="Copy a link to this page">
+      {done ? "✓ Copied" : "🔗 Copy link"}
+    </button>
+  );
+}
+
 export default function App() {
-  const [tab, setTab] = useState("board");
+  const [tab, setTab] = useState(tabFromHash);
+  useEffect(() => {
+    const cur = window.location.hash.replace(/^#/, "").split("/")[0];
+    if (cur !== tab) window.history.replaceState(null, "", tab === "board" ? window.location.pathname : "#" + tab);
+  }, [tab]);
+  useEffect(() => {
+    const onHash = () => setTab(tabFromHash());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
   const navHidden = useNavHidden();
   const [therapy, setTherapy] = useState("redlight");
   const [query, setQuery] = useState("");
@@ -123,6 +161,7 @@ export default function App() {
               <p className="sign-motto">Raising Horses, Raising Each Other.</p>
             </div>
           </button>
+          <CopyLink />
         </div>
       </header>
 

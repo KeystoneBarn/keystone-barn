@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import { HORSE_COLOR } from "./data";
 import { useWeights } from "./useWeights";
 import WeightChart from "./WeightChart";
+import MedicalHistory from "./MedicalHistory";
 import { CARE_CATEGORIES, STATUS_LABEL, byMostOverdue, careRowsFor } from "./careConfig";
 
 const API = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.DEV)
@@ -104,8 +105,13 @@ export function CareSection({ horse }) {
 export default function Care() {
   const { records, live } = useCare();
   const { weights, live: weightsLive } = useWeights();
-  const [cat, setCat] = useState(CARE_CATEGORIES[0].key);
-  const cfg = CARE_CATEGORIES.find((c) => c.key === cat);
+  // category lives in the address too (#care/weight, #care/history)
+  const [cat, setCatState] = useState(() => {
+    const k = window.location.hash.split("/")[1];
+    return k === "history" || CARE_CATEGORIES.some((c) => c.key === k) ? k : CARE_CATEGORIES[0].key;
+  });
+  const setCat = (k) => { setCatState(k); window.history.replaceState(null, "", "#care/" + k); };
+  const cfg = CARE_CATEGORIES.find((c) => c.key === cat) || CARE_CATEGORIES[0];
 
   // Vaccinations split into one list per vaccine; everything else is one list.
   const groups = useMemo(() => {
@@ -138,13 +144,18 @@ export default function Care() {
             {c.label}
           </button>
         ))}
+        <button className="bk-idx-btn" data-on={cat === "history" ? "1" : "0"} onClick={() => setCat("history")}>
+          <span aria-hidden="true">📋</span>
+          Medical history
+        </button>
       </div>
 
       {cat === "weight" && <WeightChart />}
+      {cat === "history" && <MedicalHistory />}
 
       {!live && <p className="hx-empty">Care records load from ClickUp; they aren't available right now.</p>}
 
-      {live && groups.map((g) => (
+      {live && cat !== "history" && groups.map((g) => (
         <section key={g.key} className="cr-group">
           {g.title && <h3 className="sec-h">{g.title}</h3>}
           <ul className="cr-list cr-big">

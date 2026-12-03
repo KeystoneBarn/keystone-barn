@@ -29,6 +29,7 @@ import care_live
 import tasks_live
 import approvals
 import vet_live
+import medical_live
 from checklist import router as checklist_router
 
 app = FastAPI(title="Horse Locations")
@@ -62,6 +63,7 @@ def _start_clickup_feed():
     care_live.start()
     tasks_live.start()
     vet_live.start()
+    medical_live.start()
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "data", "zones.db")
 
@@ -423,6 +425,12 @@ def get_contacts():
 def get_vet():
     """Current vet-visit agenda from the newest "vet" doc in the Health Log."""
     return vet_live.vet_payload()
+
+
+@app.get("/api/medical")
+def get_medical():
+    """Major medical history per horse (surgery, imaging, injections, major treatments)."""
+    return medical_live.medical_payload()
 
 
 @app.get("/api/care")

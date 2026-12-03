@@ -68,6 +68,30 @@ button { font: inherit; color: inherit; cursor: pointer; }
   border: 0; background: none; padding: 0; color: inherit; text-align: left; cursor: pointer;
 }
 .sign-inner [data-el="text"] { display: grid; gap: 5px; min-width: 0; }
+.sign-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sign-link { flex: none; border: 1px solid rgba(245, 240, 230, .45); background: transparent; color: var(--limewash); border-radius: 999px; padding: 6px 12px; font: 600 13px "Source Sans 3", sans-serif; cursor: pointer; }
+.sign-link:hover { background: rgba(245, 240, 230, .12); }
+
+/* medical history (MedicalHistory.jsx, Care › Medical history) */
+.mh { margin-top: 12px; }
+.mh-search { width: 100%; font: 16px "Source Sans 3", sans-serif; padding: 9px 12px; border: 1px solid var(--rule); border-radius: 10px; background: #fff; }
+.mh-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.mh-list { list-style: none; margin: 0; padding: 0; }
+.mh-item { border-top: 1px solid var(--rule); }
+.mh-item summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 2px 12px; padding: 10px 0; }
+.mh-item summary::-webkit-details-marker { display: none; }
+.mh-date { font: 600 13px "Archivo Narrow", sans-serif; color: var(--ink-3); padding-top: 2px; }
+.mh-title { font-weight: 600; color: var(--galv-dk); }
+.mh-sum { grid-column: 2; font-size: 14.5px; color: var(--ink-2); line-height: 1.4; }
+.mh-open { margin-left: 8px; font: 600 11.5px "Archivo Narrow", sans-serif; text-transform: uppercase; color: var(--iodine); }
+.mh-body { margin: 0 0 12px calc(7.5em + 12px); padding: 8px 12px; background: var(--panel); border: 1px solid var(--rule-2); border-radius: 8px; font-size: 14.5px; }
+.mh-body h4 { margin: 8px 0 2px; font-size: 14px; color: var(--galv-dk); }
+.mh-body p { margin: 2px 0; line-height: 1.4; }
+@media (max-width: 520px) {
+  .mh-item summary { grid-template-columns: 1fr; }
+  .mh-sum { grid-column: 1; }
+  .mh-body { margin-left: 0; }
+}
 
 .sign-eyebrow {
   display: flex; align-items: center; gap: 10px;
