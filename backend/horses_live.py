@@ -47,6 +47,13 @@ ENDOCRINE = [
     ("leptin", "Leptin"),
 ]
 ENDO_LABEL = dict(ENDOCRINE)
+# Names the labs come under in ClickUp besides the keys above. Since Nov 2026
+# results are logged as "DeNozzo: Insulin Baseline 34.82 µIU/mL" (value and unit
+# in the name, test in the Test/Product field), so "baseline" and the result are
+# dropped before matching.
+ENDO_ALIAS = {"acth": "acth (pre-trh)", "acth (pre trh)": "acth (pre-trh)",
+              "acth (post trh)": "acth (post-trh)", "t4": "t4 (thyroxine)"}
+F_TEST = "dccc4ce1-162e-4fce-adee-76012ac57276"   # Test/Product (short text)
 
 PROFILE_NAME = re.compile(r"^\s*(\w+)\s*:\s*profile\s*$", re.I)
 PROFILE_LINE = re.compile(r"^\s*[*\-]\s*\*\*(.+?):\*\*\s*(.+?)\s*$", re.M)
@@ -55,6 +62,8 @@ RESULT_LINE = re.compile(r"\*\*Result:\*\*\s*([<>]?\s*[\d.,]+)\s*([^\n*]*)", re.
 RANGE_LINE = re.compile(r"\*\*Reference range:\*\*\s*([^\n]+)", re.I)
 FLAG_HIGH = re.compile(r"\*\*\s*HIGH\b|\bHIGH\*\*", re.I)
 FLAG_LOW = re.compile(r"\*\*\s*LOW\b|\bLOW\*\*", re.I)
+NAME_RESULT = re.compile(r"\s+([<>]?\d[\d.,]*)\s*(.*)$")            # "… 34.82 µIU/mL"
+INTERVAL = re.compile(r"interval of\s*([\d.]+)\s*(?:to|-|–)\s*([\d.]+)\s*([^\s.,;)]*)", re.I)
 
 
 def _horse(task):
@@ -120,8 +129,20 @@ def parse_profile(markdown):
     return fields
 
 
+def lab_test(task):
+    """The endocrine key for a lab task, or None. Reads the Test/Product field,
+    else the name after "Horse:", minus any result and the word "baseline"."""
+    raw = _raw_value(task, F_TEST) or (task.get("name") or "").split(":", 1)[-1]
+    raw = NAME_RESULT.sub("", raw.strip())
+    key = re.sub(r"\bbaseline\b", "", raw.lower())
+    key = re.sub(r"\s+", " ", key).strip()
+    key = ENDO_ALIAS.get(key, key)
+    return key if key in ENDO_LABEL else None
+
+
 def parse_lab(task):
     desc = task.get("markdown_description") or task.get("text_content") or ""
+    name = (task.get("name") or "").split(":", 1)[-1].strip()
     value = _number(_raw_value(task, F_VALUE))
     unit = ""
     m = RESULT_LINE.search(desc)
@@ -129,11 +150,24 @@ def parse_lab(task):
         if value is None:
             value = _number(m.group(1).replace("<", "").replace(">", ""))
         unit = m.group(2).strip()
-    ref = None
+    else:
+        m = NAME_RESULT.search(name)   # "Insulin Baseline 34.82 µIU/mL"
+        if m:
+            if value is None:
+                value = _number(m.group(1).replace("<", "").replace(">", ""))
+            unit = m.group(2).strip()
+    ref, lo, hi = None, None, None
     m = RANGE_LINE.search(desc)
     if m:
         ref = m.group(1).strip()
+    else:
+        m = INTERVAL.search(desc)      # "printed interval of 10.00 to 40.00 µIU/mL"
+        if m:
+            lo, hi = _number(m.group(1)), _number(m.group(2))
+            ref = f"{m.group(1)}-{m.group(2)} {m.group(3) or unit}".strip()
     flag = "high" if FLAG_HIGH.search(desc) else "low" if FLAG_LOW.search(desc) else None
+    if flag is None and value is not None and lo is not None and hi is not None:
+        flag = "high" if value > hi else "low" if value < lo else None
     return {"value": value, "unit": unit, "ref": ref, "flag": flag}
 
 
@@ -185,8 +219,8 @@ class _HorsesCache:
 
             for t in _get_all(session, NOTE_LABS):
                 horse = _horse(t) or _name_horse(t)
-                test = (t.get("name") or "").split(":", 1)[-1].strip().lower()
-                if not horse or test not in ENDO_LABEL:
+                test = lab_test(t)
+                if not horse or not test:
                     continue
                 when = _date(t)
                 lab = parse_lab(t)
