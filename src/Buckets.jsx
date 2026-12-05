@@ -125,7 +125,9 @@ function HorseIndex({ horses, selected, onSelect }) {
 
 function ItemRow({ item, liveImgByName }) {
   const p = BUCKET_PRODUCTS[item.product];
-  const img = p?.img || liveImgByName[p?.full];
+  // Products new to ClickUp (e.g. Platinum Performance DJ) have no BUCKET_PRODUCTS
+  // entry; their live name matches the Product Cabinet name, so look that up too.
+  const img = p?.img || liveImgByName[p?.full] || liveImgByName[item.product];
   const tc = TYPE_COLOR[p?.type] || "#46535c";
   return (
     <li className="bk-item" style={{ "--tc": tc }}>
