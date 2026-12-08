@@ -63,6 +63,25 @@ def _seed(list_id: str) -> dict:
     return json.loads(path.read_text())
 
 
+def _people(seed: dict) -> list:
+    """Names allowed to tick/note: the visit's own "people" list, else PEOPLE."""
+    return seed.get("people") or PEOPLE
+
+
+def json_vet_visits() -> list:
+    """JSON checklists marked "vet": true show on the Vet tab as visits."""
+    out = []
+    for path in sorted(SEED_DIR.glob("*.json")):
+        try:
+            seed = json.loads(path.read_text())
+        except ValueError:
+            continue
+        if seed.get("vet"):
+            out.append({"list_id": path.stem, "title": seed.get("title") or path.stem,
+                        "date": seed.get("date")})
+    return out
+
+
 def _item_ids(seed: dict) -> set:
     return {i["id"] for g in seed["groups"] for i in g["items"]}
 
@@ -111,7 +130,7 @@ def get_checklist(list_id: str):
     for item_id in seed.pop("done_in_doc", []):
         if item_id not in touched:
             checks[item_id] = {"who": "ClickUp", "at": seed.get("doc_updated") or time.time()}
-    return {"list": seed, "people": PEOPLE, "checks": checks, "notes": notes}
+    return {"list": seed, "people": _people(seed), "checks": checks, "notes": notes}
 
 
 @router.post("/api/checklists/{list_id}/check")
@@ -119,7 +138,7 @@ def set_check(list_id: str, body: CheckIn):
     seed = _seed(list_id)
     if body.item_id not in _item_ids(seed):
         raise HTTPException(400, "Unknown item")
-    if body.who not in PEOPLE:
+    if body.who not in _people(seed):
         raise HTTPException(400, "Pick a name first")
     with _db() as con:
         con.execute(
@@ -134,7 +153,7 @@ def add_note(list_id: str, body: NoteIn):
     seed = _seed(list_id)
     if body.item_id not in _item_ids(seed) | {GENERAL}:
         raise HTTPException(400, "Unknown item")
-    if body.who not in PEOPLE:
+    if body.who not in _people(seed):
         raise HTTPException(400, "Pick a name first")
     text = body.text.strip()
     if not text or len(text) > 2000:

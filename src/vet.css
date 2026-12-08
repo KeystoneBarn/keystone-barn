@@ -34,3 +34,21 @@
 .vt-noteform { display: flex; gap: 6px; margin-top: 6px; }
 .vt-noteform textarea { flex: 1; font: 15px "Source Sans 3", sans-serif; border: 1px solid var(--rule); border-radius: 8px; padding: 8px; min-height: 44px; resize: vertical; }
 .vt-noteform button { background: var(--iodine); color: #fff; border: none; border-radius: 8px; padding: 0 14px; font-weight: 600; cursor: pointer; }
+
+/* several visits: one chip each (newest first) */
+.vt-visits { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; }
+.vt-visits .chip { font-size: 13px; }
+/* coloured header for a JSON visit (e.g. Mickey's blue) */
+.vt-banner { color: var(--limewash); border-radius: 12px; padding: 12px 16px; margin: 0 0 12px; line-height: 1.45; box-shadow: var(--shadow); }
+.vt-banner p { margin: 4px 0; font-size: 15.5px; }
+.vt-banner strong { color: #fff; }
+.vt-status { margin-bottom: 10px; }
+/* info-only sections (no checkboxes) */
+.vt-info { border-left-color: var(--iodine); }
+.vt-info .vt-card-h h3 { color: var(--galv); }
+.vt-info-body { padding: 0 16px 12px; font-size: 15px; line-height: 1.5; color: var(--ink); }
+.vt-info-body p { margin: 0 0 6px; }
+.vt-info-list { margin: 0; padding-left: 20px; }
+.vt-info-list li { margin: 4px 0; }
+.vt-info-list .vt-info-list { margin-top: 4px; }
+.vt-info-note { font-style: italic; color: var(--ink-2); }

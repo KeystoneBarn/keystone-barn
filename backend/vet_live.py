@@ -191,19 +191,26 @@ class _VetCache:
                 return
             self.refreshing = True
         try:
-            agenda = None
+            # Keep the 5 newest vet docs (not just the newest), so an older
+            # visit's page and its saved ticks stay reachable after Brain
+            # writes the next one.
+            loaded = []
             if PINNED_DOC:
-                agenda = self._load(PINNED_DOC)
+                a = self._load(PINNED_DOC)
+                loaded = [a] if a else []
             else:
                 for d in self._docs()[:5]:
-                    agenda = self._load(d["id"], d.get("name"))
-                    if agenda:
-                        break
-            if not agenda:
+                    a = self._load(d["id"], d.get("name"))
+                    if a:
+                        a["created"] = int(d.get("date_created") or 0) / 1000 or None
+                        loaded.append(a)
+            if not loaded:
                 raise ValueError("no vet doc with checklist items in the Health Log")
+            agenda = loaded[0]
             with self.lock:
                 self.agenda = agenda
-                self.by_doc[agenda["doc_id"]] = agenda
+                for a in loaded:
+                    self.by_doc[a["doc_id"]] = a
                 self.fetched_at = time.time()
                 self.error = None
             log.info("vet refresh ok: %s (%d groups)", agenda["title"], len(agenda["groups"]))
@@ -238,7 +245,18 @@ def vet_payload():
             "age_seconds": round(time.time() - CACHE.fetched_at, 1) if CACHE.fetched_at else None,
             "error": CACHE.error,
             "agenda": CACHE.agenda,
+            "visits": [
+                {"list_id": a["list_id"], "title": a["title"],
+                 "date": _day(a.get("created") or a.get("updated"))}
+                for a in CACHE.by_doc.values()
+            ],
         }
+
+
+def _day(ts):
+    if not ts:
+        return None
+    return time.strftime("%Y-%m-%d", time.localtime(ts))
 
 
 def checklist_seed(doc_id):

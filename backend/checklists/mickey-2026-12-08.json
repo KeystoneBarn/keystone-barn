@@ -1,0 +1,58 @@
+{
+  "vet": true,
+  "date": "2026-12-08",
+  "eyebrow": "Keystone Barn · Tue Dec. 8, 2026 · Dr. Ann",
+  "title": "Mickey — RH lameness recheck (Dec 8, 2026)",
+  "people": ["Meghann", "Dr. Ann", "Sydney"],
+  "header": {
+    "color": "#2F6690",
+    "lines": [
+      "**Mickey** · Norwegian Fjord mare, b. 4/23/1998 (28) · PPID + insulin resistant (Prascend 2 tabs daily)",
+      "**Problem:** Severe right hind lameness, sudden onset Dec 7, 2026. Seen as an emergency by Dr. Ann on Dec 7."
+    ]
+  },
+  "info_before": [
+    {
+      "title": "What's happened so far",
+      "items": [
+        {"text": "**Dec 7:** Bute 2 g oral paste at 10:30 AM. Dr. Ann's impression: neurological, or musculoskeletal with a nerve impinged. Neck X-rays showed nothing much. She didn't think it was PPID-related. Plan: stall rest; Banamine starting Dec 8 for a couple of days; recheck Dec 8."},
+        {"text": "**Pattern:** this is the **third right hind event in 9 months**:", "items": [
+          {"text": "**Mar 2, 2026:** Dr. Lauren. Mild kick from Ulyssa, small cut inside the RH, could barely walk. Recorded as a lumbar/RH tibial nerve injury."},
+          {"text": "**Oct 19, 2026:** Dr. Jon. RH cut, swollen splint area, sore on flexion (possible splint fracture; X-ray if it persisted). Considered resolved at the Nov 24 recheck."},
+          {"text": "**Dec 3, 2026:** routine trim, 4 days before onset."},
+          {"text": "**Dec 7, 2026:** severe RH lameness (this episode)."}
+        ]}
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "name": "Questions for Dr. Ann",
+      "items": [
+        {"id": "q-hoof", "title": "Hoof testers and digital pulse on the right hind? (Trimmed Dec 3; rule out an abscess.)"},
+        {"id": "q-rectal", "title": "Rectal exam to feel the pelvis and check the pulse to the hind legs? (Pelvis/hip injury; aortoiliac thrombosis.)"},
+        {"id": "q-ultrasound", "title": "Neck X-rays were clean. Ultrasound of the lower back, pelvis and hip, including transrectal? (Lumbosacral nerve roots, hip joint.)"},
+        {"id": "q-bloodwork", "title": "CK/AST bloodwork and an EPM test?"},
+        {"id": "q-ehv", "title": "Tail tone, anal tone and urination normal? (Rule EHV-1 neuro in or out.)"}
+      ]
+    },
+    {
+      "name": "Meghann to report",
+      "items": [
+        {"id": "r-march", "title": "How long the March 2 episode took to resolve"},
+        {"id": "r-muscle", "title": "Muscle loss over the right hip/thigh? (yes/no + note)"},
+        {"id": "r-temp", "title": "Temperature, AM and PM"},
+        {"id": "r-drift", "title": "Hind end drifting to one side when walking? (yes/no + note)"},
+        {"id": "r-splint", "title": "Heat or swelling at the old October cut/splint site? (yes/no + note)"}
+      ]
+    }
+  ],
+  "info_after": [
+    {
+      "title": "Possibilities Meghann researched",
+      "text": "Hoof abscess · repeat trauma to the same nerve or soft tissue (kick or slip on ice) · pelvis/hip injury · lumbosacral nerve-root problem · EPM · EHV-1 neurologic disease (EHM) · aortoiliac thrombosis · flare at the old splint/cut site.",
+      "note": "Owner research for discussion, not a diagnosis."
+    }
+  ],
+  "general_label": "Dr. Ann's findings and plan"
+}

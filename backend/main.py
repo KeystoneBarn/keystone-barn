@@ -31,6 +31,7 @@ import approvals
 import vet_live
 import medical_live
 from checklist import router as checklist_router
+from checklist import json_vet_visits as checklist_json_vet_visits
 
 app = FastAPI(title="Horse Locations")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -424,7 +425,12 @@ def get_contacts():
 @app.get("/api/vet")
 def get_vet():
     """Current vet-visit agenda from the newest "vet" doc in the Health Log."""
-    return vet_live.vet_payload()
+    payload = vet_live.vet_payload()
+    # every visit the Vet tab can open, newest first: Brain's vet docs plus
+    # JSON visits in backend/checklists/ marked "vet": true
+    visits = payload.get("visits", []) + checklist_json_vet_visits()
+    payload["visits"] = sorted(visits, key=lambda v: v.get("date") or "", reverse=True)
+    return payload
 
 
 @app.get("/api/medical")
