@@ -1129,6 +1129,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .bb-alert[data-level="Moderate"] { background: #a0522d; }
 .bb-alert[data-level="Severe"] { background: #8B2020; }
+.bb-alert[data-level="Course"] { background: #3f6f8f; }
+.bb-watch-note { display: block; font-size: 13.5px; color: #6b6558; }
 
 .bb-contact {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; padding: 7px 0;

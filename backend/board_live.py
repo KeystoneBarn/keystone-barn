@@ -6,8 +6,8 @@ same list feed_live.py reads for Feed Buckets:
 
 * Coming Up — open tasks with a due date from a few days ago through the
   next few weeks, limited to the Note Types in COMING_UP_TYPES
-  (appointments, treatments, injections, vaccines, dewormers, labs, farrier,
-  dental, imaging, surgery, shows). Per-horse records an automation copies
+  (appointments, vaccines, dewormers, labs, farrier, dental, imaging,
+  surgery, shows; never meds — see MED_TYPES). Per-horse records an automation copies
   off an appointment (🙌🏼BodyWork for the chiro visit) stay off. The same
   task on the same day for several horses ("Fecal egg count" × 11) becomes
   one line with every horse on it. Drops off when closed; overdue items stay
@@ -16,6 +16,7 @@ same list feed_live.py reads for Feed Buckets:
   added as their own lines.
 * Watch List — every open task with the "Alert" dropdown set
   (Mild / Moderate / Severe). Clearing Alert or closing the task takes it off.
+  Below those, med courses running today (see _courses), until their end date.
 * Weather — today's low/high/precipitation from the 🌤️ Daily Wx Log
   (weather_live.py), which the site turns into the blanket alert.
 
@@ -36,7 +37,6 @@ import experiments_live
 import weather_live
 from clickup_live import BASE, HTTP_TIMEOUT, TOKEN, _dropdown_name, _session
 from feed_live import F_ANIMAL, F_NOTE_TYPE, HEALTH_LIST_ID
-from medical_live import MAJOR
 
 log = logging.getLogger("board_live")
 
@@ -77,7 +77,7 @@ def _get_all(session, params):
     while True:
         resp = session.get(
             f"{BASE}/list/{HEALTH_LIST_ID}/task",
-            params={**params, "subtasks": "true", "page": page},
+            params={"subtasks": "true", **params, "page": page},
             timeout=HTTP_TIMEOUT,
         )
         resp.raise_for_status()
@@ -107,31 +107,40 @@ def _day(ms):
     return datetime.fromtimestamp(int(ms) / 1000, BARN_TZ).date()
 
 
-# Meds show as events, not doses (Meghann, 2026-12-08: "only appointments and
-# like the series of meds, not every dose"). For these two types:
-#  * a course/series (start + due dates, e.g. "Cetirizine ... twice daily") shows
-#    once, on its start day, as "... starts (through Dec 20)";
-#  * its per-day / per-dose subtasks ("day 2 of 14", "dose 3 of 7") never show;
-#  * a standalone dose shows only if it's a major one (joint injection, Renovo...),
-#    so routine repeats like IM Prascend stay off.
+# Coming Up is appointments, not meds (Meghann, 2026-12-08: "The coming up
+# should really be upcoming appts. In progress series of treatments should
+# maybe be on the watchlist"). So 💊Treatment / 💉Injection never show on
+# Coming Up; instead a course that is running now (top-level task with a start
+# date and a later due date, e.g. "Ulyssa: Cetirizine 10 tablets twice daily",
+# Dec 7-20) sits on the Watch List until its end date. Its per-day / per-dose
+# subtasks ("day 2 of 14", "dose 3 of 7") never show anywhere. Ongoing
+# protocols with no end date (Hugo's Equioxx) and routine single doses (IM
+# Prascend) stay off the board.
 MED_TYPES = {"💊Treatment", "💉Injection"}
 DOSE_OF = re.compile(r"\b(day|dose)\s*#?\s*\d+\s*(of|/)\s*\d+", re.I)
+COURSE_MAX_DAYS = 120   # longest course the Watch List looks for
 
 
-def _med_event(t, it, now_ms):
-    """-> (day_ms, title) to show for a Treatment/Injection task, or None."""
-    if t.get("parent") or DOSE_OF.search(it["title"]):
-        return None
-    due = int(t["due_date"])
-    start = int(t["start_date"]) if t.get("start_date") else None
-    if start and _day(start) != _day(due):
-        if not (now_ms - DAYS_BACK * DAY_MS <= start <= now_ms + DAYS_AHEAD * DAY_MS):
-            return None  # already running (or starts beyond the window)
-        end = datetime.fromtimestamp(due / 1000, BARN_TZ)
-        return start, f"{it['title']} starts (through {end:%b} {end.day})"
-    if MAJOR.search(it["title"]):
-        return due, it["title"]
-    return None
+def _courses(tasks, now_ms):
+    """Watch List rows for med courses running today."""
+    today = _day(now_ms)
+    out = []
+    for t in tasks:
+        if t.get("parent") or not t.get("start_date") or not t.get("due_date"):
+            continue
+        it = _item(t)
+        if it["type"] not in MED_TYPES or DOSE_OF.search(it["title"]):
+            continue
+        start, due = int(t["start_date"]), int(t["due_date"])
+        first, last = _day(start), _day(due)
+        if first == last or not (first <= today <= last):
+            continue
+        it["alert"] = "Course"
+        it["note"] = f"through {last:%b} {last.day}"
+        it["due"] = due
+        out.append(it)
+    out.sort(key=lambda i: (i["due"], i["horse"] or "", i["title"]))
+    return out
 
 
 def _upcoming(tasks, now_ms=None):
@@ -144,12 +153,9 @@ def _upcoming(tasks, now_ms=None):
         it = _item(t)
         if it["type"] not in COMING_UP_TYPES:
             continue
-        due = int(t["due_date"])
         if it["type"] in MED_TYPES:
-            ev = _med_event(t, it, now_ms)
-            if not ev:
-                continue
-            due, it["title"] = ev
+            continue
+        due = int(t["due_date"])
         key = (_day(due), it["type"], it["title"].lower())
         row = rows.get(key)
         if row is None:
@@ -235,6 +241,14 @@ class _BoardCache:
                 it["alert"] = level
                 watch.append(it)
             watch.sort(key=lambda i: (ALERT_RANK.get(i["alert"], 9), i["horse"] or "", i["title"]))
+
+            # Med courses running today (start <= today <= end), after the alerts.
+            running = _get_all(session, {
+                "due_date_gt": now - DAY_MS,
+                "due_date_lt": now + COURSE_MAX_DAYS * DAY_MS,
+                "subtasks": "false",
+            })
+            watch += _courses(running, now)
 
             with self.lock:
                 self.upcoming = upcoming

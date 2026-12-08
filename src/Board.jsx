@@ -288,6 +288,7 @@ export default function Board({ onBlankets }) {
                 <div>
                   <Horse name={w.horse} />
                   <span className="bb-watch-title">{w.title}</span>
+                  {w.note && <span className="bb-watch-note">{w.note}</span>}
                 </div>
                 <span className="bb-alert" data-level={w.alert}>{w.alert}</span>
               </div>
