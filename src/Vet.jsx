@@ -201,6 +201,7 @@ export default function Vet() {
   const [copied, setCopied] = useState(false);
   const [sumCopied, setSumCopied] = useState(false);
   const [posting, setPosting] = useState(false);
+  const [showPast, setShowPast] = useState(false);
 
   // Visit list: refresh every 5 minutes (the server re-reads ClickUp every 5).
   useEffect(() => {
@@ -222,7 +223,9 @@ export default function Vet() {
   useEffect(() => {
     if (!visits) return;
     if (!listId || (!visits.some((v) => v.list_id === listId) && !state)) {
-      const first = visits[0].list_id;
+      const today = todayStr();
+      const up = visits.filter((v) => (v.date || "") >= today).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+      const first = (up[0] || visits[0]).list_id;
       if (!listId || listId !== first) setListId(first);
     }
   }, [visits, listId, state]);
@@ -410,16 +413,31 @@ export default function Vet() {
 
   return (
     <div className="vt-wrap">
-      {visits.length > 1 && (
-        <div className="vt-visits">
-          {visits.map((v) => (
-            <button key={v.list_id} className="chip" data-on={v.list_id === listId ? "1" : "0"}
-              onClick={() => { setListId(v.list_id); window.scrollTo(0, 0); }}>
-              {v.title}
-            </button>
-          ))}
-        </div>
-      )}
+      {visits.length > 1 && (() => {
+        // Upcoming = today or later (by the appointment's day, not its ClickUp
+        // status), soonest first. Past ones hide behind a toggle, newest first.
+        const today = todayStr();
+        const up = visits.filter((v) => (v.date || "") >= today).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+        const past = visits.filter((v) => (v.date || "") < today);
+        const onPast = past.some((v) => v.list_id === listId);
+        const shown = showPast || onPast ? [...up, ...past] : up;
+        return (
+          <div className="vt-visits">
+            {shown.map((v) => (
+              <button key={v.list_id} className="chip" data-on={v.list_id === listId ? "1" : "0"}
+                data-past={(v.date || "") < today ? "1" : "0"}
+                onClick={() => { setListId(v.list_id); window.scrollTo(0, 0); }}>
+                {v.title}
+              </button>
+            ))}
+            {past.length > 0 && !onPast && (
+              <button className="vt-pasttoggle" onClick={() => setShowPast((x) => !x)}>
+                {showPast ? "Hide past" : `Show past (${past.length})`}
+              </button>
+            )}
+          </div>
+        );
+      })()}
 
       <div className="vt-head">
         {L.eyebrow && <div className="vt-eyebrow">{L.eyebrow}</div>}
