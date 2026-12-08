@@ -28,7 +28,9 @@ PAGE = BASE / "static" / "checklist.html"
 # Same persistent folder as zones.db (Render disk mounted at /app/data).
 DB_PATH = os.environ.get("CHECKLIST_DB", str(BASE / "data" / "checklists.db"))
 
-PEOPLE = ["Meghann", "Dr. Jon", "Sydney"]
+# Name chips: never a specific vet (Meghann, 2026-12-08: "don't specify which
+# vet since that will be in the records elsewhere").
+PEOPLE = ["Meghann", "Sydney", "Vet"]
 GENERAL = "_general"
 
 

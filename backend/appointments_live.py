@@ -59,7 +59,6 @@ LINK = re.compile(r"\[([^\]]*)\]\(([^)]+)\)")
 CU_URL = re.compile(r"\(?https?://app\.clickup\.com\S*\)?")
 TASK_REF = re.compile(r"app\.clickup\.com/t/(?:\d+/)?([a-z0-9]+)", re.I)
 SENTENCE_END = re.compile(r"(?<!\bDr)(?<!\bNo)(?<!\bvs)[.?!](\s+)(?=[A-Z(])")
-DR = re.compile(r"\bDr\.\s+[A-Z][a-z]+")
 
 
 def _clean(text):
@@ -388,10 +387,9 @@ class _Appts:
             media += _media(lt, label)
         d = _day(t["due_date"])
         horse = _horses(t)
-        text = " ".join([t.get("name") or "", md])
-        people = ["Meghann", "Sydney"] + list(dict.fromkeys(DR.findall(text)))[:2]
-        if len(people) == 2:
-            people.append(_kind(t.get("name")))
+        # Name chips: Meghann, Sydney and the role ("Vet", "Farrier", "Chiro"),
+        # never a specific vet's name.
+        people = ["Meghann", "Sydney", _kind(t.get("name"))]
         groups = [{"name": s["name"] or "Checklist", "tag": None, "meta": None, "items": s["items"]}
                   for s in parsed["sections"] if s["items"]]
         handoff = None
