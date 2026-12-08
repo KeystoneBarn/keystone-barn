@@ -24,6 +24,7 @@ the backend's SQLite database (see main.py), so staff can post without a
 ClickUp account.
 """
 import json
+import re
 import logging
 import os
 import threading
@@ -35,6 +36,7 @@ import experiments_live
 import weather_live
 from clickup_live import BASE, HTTP_TIMEOUT, TOKEN, _dropdown_name, _session
 from feed_live import F_ANIMAL, F_NOTE_TYPE, HEALTH_LIST_ID
+from medical_live import MAJOR
 
 log = logging.getLogger("board_live")
 
@@ -105,8 +107,36 @@ def _day(ms):
     return datetime.fromtimestamp(int(ms) / 1000, BARN_TZ).date()
 
 
-def _upcoming(tasks):
+# Meds show as events, not doses (Meghann, 2026-12-08: "only appointments and
+# like the series of meds, not every dose"). For these two types:
+#  * a course/series (start + due dates, e.g. "Cetirizine ... twice daily") shows
+#    once, on its start day, as "... starts (through Dec 20)";
+#  * its per-day / per-dose subtasks ("day 2 of 14", "dose 3 of 7") never show;
+#  * a standalone dose shows only if it's a major one (joint injection, Renovo...),
+#    so routine repeats like IM Prascend stay off.
+MED_TYPES = {"💊Treatment", "💉Injection"}
+DOSE_OF = re.compile(r"\b(day|dose)\s*#?\s*\d+\s*(of|/)\s*\d+", re.I)
+
+
+def _med_event(t, it, now_ms):
+    """-> (day_ms, title) to show for a Treatment/Injection task, or None."""
+    if t.get("parent") or DOSE_OF.search(it["title"]):
+        return None
+    due = int(t["due_date"])
+    start = int(t["start_date"]) if t.get("start_date") else None
+    if start and _day(start) != _day(due):
+        if not (now_ms - DAYS_BACK * DAY_MS <= start <= now_ms + DAYS_AHEAD * DAY_MS):
+            return None  # already running (or starts beyond the window)
+        end = datetime.fromtimestamp(due / 1000, BARN_TZ)
+        return start, f"{it['title']} starts (through {end:%b} {end.day})"
+    if MAJOR.search(it["title"]):
+        return due, it["title"]
+    return None
+
+
+def _upcoming(tasks, now_ms=None):
     """Coming Up rows: allowed types only, one row per (day, type, task) with every horse on it."""
+    now_ms = now_ms or int(time.time() * 1000)
     rows = {}
     for t in tasks:
         if not t.get("due_date"):
@@ -115,6 +145,11 @@ def _upcoming(tasks):
         if it["type"] not in COMING_UP_TYPES:
             continue
         due = int(t["due_date"])
+        if it["type"] in MED_TYPES:
+            ev = _med_event(t, it, now_ms)
+            if not ev:
+                continue
+            due, it["title"] = ev
         key = (_day(due), it["type"], it["title"].lower())
         row = rows.get(key)
         if row is None:
