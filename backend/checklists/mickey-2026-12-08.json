@@ -2,27 +2,64 @@
   "vet": true,
   "date": "2026-12-08",
   "task_id": "1dg0kkxwnb0",
-  "eyebrow": "Keystone Barn · Tue Dec. 8, 2026 · Dr. Ann",
+  "eyebrow": "Keystone Barn · Tue Dec. 8, 2026 · Dr. Ann recheck",
   "title": "Mickey — RH lameness recheck (Dec 8, 2026)",
-  "people": ["Meghann", "Dr. Ann", "Sydney"],
-  "header": {
-    "color": "#2F6690",
-    "lines": [
-      "**Mickey** · Norwegian Fjord mare, b. 4/23/1998 (28) · PPID + insulin resistant (Prascend 2 tabs daily)",
-      "**Problem:** Severe right hind lameness, sudden onset Dec 7, 2026. Seen as an emergency by Dr. Ann on Dec 7."
-    ]
-  },
-  "info_before": [
+  "heading": "Mickey",
+  "sublines": [
+    "28 yo Norwegian Fjord mare, white dun (DOB 4/23/1998, listed as “Mykleblakka” in clinical record; registration not verified)",
+    "**1,100 lb** scale weight, 12/1/26 · Lives in Paddocks 1–4, eats at N Porch"
+  ],
+  "people": [
+    "Meghann",
+    "Dr. Ann",
+    "Sydney"
+  ],
+  "blocks_before": [
     {
-      "title": "What's happened so far",
+      "type": "alert",
+      "label": "Presenting Dec 7",
+      "title": "Acute, severe lameness, right hind.",
+      "lines": [
+        "Owner identifies the RH cut as the injury assessed October 19: swollen splint area and pain on flexion. At the November 24 recheck, the area was considered resolved; no X-ray was taken that day.",
+        "Bute oral paste: 2 g given Dec 7 at 10:30 AM (owner-reported)."
+      ]
+    },
+    {
+      "type": "cards",
+      "cards": [
+        {
+          "title": "PPID + insulin dysregulation",
+          "text": "Laminitis risk. Insulin was >200 µIU/mL in Apr 2025 (Dr. Erin: “severely insulin resistant, high risk for laminitis”). Managed on low-NSC diet; insulin 19.83 on the September 2026 Cornell report (within printed range). Please rule out laminitis."
+        },
+        {
+          "title": "RH is her problem leg",
+          "text": "Kick/tibial nerve injury (Mar 2026); cut and swollen splint area (Oct 19, 2026), possible splint fracture. Dr. Jon advised X-ray if swelling persisted or flared. RH abscess (Jan 2025)."
+        },
+        {
+          "title": "Trimmed Dec 3",
+          "text": "Trim only, Thu 12/3/26, by Krystyna & Maria Eischens. Hx thrush; clay packed all 4 on 10/18/26."
+        },
+        {
+          "title": "Bute given Dec 7 at 10:30 AM",
+          "text": "Owner reports 2 g Bute oral paste at 10:30 AM Dec 7. Prior prescribed course: Bute 2 g daily Oct 19–22, then Equioxx 1 tablet daily Oct 23–Nov 1; actual final dose not verified."
+        }
+      ]
+    },
+    {
+      "type": "facts",
       "items": [
-        {"text": "**Dec 7:** Bute 2 g oral paste at 10:30 AM. Dr. Ann's impression: neurological, or musculoskeletal with a nerve impinged. Neck X-rays showed nothing much. She didn't think it was PPID-related. Plan: stall rest; Banamine starting Dec 8 for a couple of days; recheck Dec 8."},
-        {"text": "**Pattern:** this is the **third right hind event in 9 months**:", "items": [
-          {"text": "**Mar 2, 2026:** Dr. Lauren. Mild kick from Ulyssa, small cut inside the RH, could barely walk. Recorded as a lumbar/RH tibial nerve injury."},
-          {"text": "**Oct 19, 2026:** Dr. Jon. RH cut, swollen splint area, sore on flexion (possible splint fracture; X-ray if it persisted). Considered resolved at the Nov 24 recheck."},
-          {"text": "**Dec 3, 2026:** routine trim, 4 days before onset."},
-          {"text": "**Dec 7, 2026:** severe RH lameness (this episode)."}
-        ]}
+        {
+          "label": "Owner",
+          "value": "**Meghann Harker**"
+        },
+        {
+          "label": "Regular vet",
+          "value": "**Dr. Jon Engstrom**, Stillwater Equine Vet Clinic (pt ID 17837 E)"
+        },
+        {
+          "label": "Farrier",
+          "value": "**Krystyna & Maria Eischens**"
+        }
       ]
     }
   ],
@@ -30,21 +67,51 @@
     {
       "name": "Questions for Dr. Ann",
       "items": [
-        {"id": "q-hoof", "title": "Hoof testers and digital pulse on the right hind? (Trimmed Dec 3; rule out an abscess.)"},
-        {"id": "q-rectal", "title": "Rectal exam to feel the pelvis and check the pulse to the hind legs? (Pelvis/hip injury; aortoiliac thrombosis.)"},
-        {"id": "q-ultrasound", "title": "Neck X-rays were clean. Ultrasound of the lower back, pelvis and hip, including transrectal? (Lumbosacral nerve roots, hip joint.)"},
-        {"id": "q-bloodwork", "title": "CK/AST bloodwork and an EPM test?"},
-        {"id": "q-ehv", "title": "Tail tone, anal tone and urination normal? (Rule EHV-1 neuro in or out.)"}
+        {
+          "id": "q-hoof",
+          "title": "Hoof testers and digital pulse on the right hind? (Trimmed Dec 3; rule out an abscess.)"
+        },
+        {
+          "id": "q-rectal",
+          "title": "Rectal exam to feel the pelvis and check the pulse to the hind legs? (Pelvis/hip injury; aortoiliac thrombosis.)"
+        },
+        {
+          "id": "q-ultrasound",
+          "title": "Neck X-rays were clean. Ultrasound of the lower back, pelvis and hip, including transrectal? (Lumbosacral nerve roots, hip joint.)"
+        },
+        {
+          "id": "q-bloodwork",
+          "title": "CK/AST bloodwork and an EPM test?"
+        },
+        {
+          "id": "q-ehv",
+          "title": "Tail tone, anal tone and urination normal? (Rule EHV-1 neuro in or out.)"
+        }
       ]
     },
     {
       "name": "Meghann to report",
       "items": [
-        {"id": "r-march", "title": "How long the March 2 episode took to resolve"},
-        {"id": "r-muscle", "title": "Muscle loss over the right hip/thigh? (yes/no + note)"},
-        {"id": "r-temp", "title": "Temperature, AM and PM"},
-        {"id": "r-drift", "title": "Hind end drifting to one side when walking? (yes/no + note)"},
-        {"id": "r-splint", "title": "Heat or swelling at the old October cut/splint site? (yes/no + note)"}
+        {
+          "id": "r-march",
+          "title": "How long the March 2 episode took to resolve"
+        },
+        {
+          "id": "r-muscle",
+          "title": "Muscle loss over the right hip/thigh? (yes/no + note)"
+        },
+        {
+          "id": "r-temp",
+          "title": "Temperature, AM and PM"
+        },
+        {
+          "id": "r-drift",
+          "title": "Hind end drifting to one side when walking? (yes/no + note)"
+        },
+        {
+          "id": "r-splint",
+          "title": "Heat or swelling at the old October cut/splint site? (yes/no + note)"
+        }
       ]
     }
   ],
@@ -53,6 +120,631 @@
       "title": "Possibilities Meghann researched",
       "text": "Hoof abscess · repeat trauma to the same nerve or soft tissue (kick or slip on ice) · pelvis/hip injury · lumbosacral nerve-root problem · EPM · EHV-1 neurologic disease (EHM) · aortoiliac thrombosis · flare at the old splint/cut site.",
       "note": "Owner research for discussion, not a diagnosis."
+    }
+  ],
+  "blocks_after": [
+    {
+      "type": "compare",
+      "title": "March vs. December, side by side",
+      "aside": "day 0 = onset",
+      "cols": [
+        "March 2026 · after kick",
+        "December 2026 · no known kick"
+      ],
+      "rows": [
+        {
+          "day": "0",
+          "a": {
+            "date": "Mon Mar 2",
+            "lines": [
+              "Mild kick from Ulyssa; small cut inside RH",
+              "Could barely walk",
+              "Dr. Lauren: lumbar or RH tibial nerve injury considered, not confirmed"
+            ],
+            "rx": [
+              "IV Banamine, dose 1 of 2",
+              "IV DMSO, dose 1 of 2"
+            ],
+            "video": [
+              {
+                "label": "IMG_1771.mov",
+                "task_id": "86e0fq2f9",
+                "att_id": "db260728-b6be-4ffc-838d-0b14cd5839dd.mov"
+              }
+            ]
+          },
+          "b": {
+            "date": "Mon Dec 7",
+            "lines": [
+              "Acute, severe RH lameness; owner says it looks very like March",
+              "ER visit, Dr. Ann: seems neurological, or musculoskeletal with an impinged nerve; no definitive dx",
+              "Neck X-rays: not much of note",
+              "Dr. Ann: not consistent with Cushing’s neuro signs (would look more like seizures)",
+              "Plan: stall rest"
+            ],
+            "rx": [
+              "Bute 2 g oral paste, 10:30 AM (owner)"
+            ],
+            "video": [
+              {
+                "label": "IMG_0237.mov",
+                "task_id": "1dg0kkxwnb0",
+                "att_id": "9c567f40-c188-4ba5-a4bd-e72ea254e82c.mov"
+              },
+              {
+                "label": "IMG_0238.mov",
+                "task_id": "1dg0kkxwnb0",
+                "att_id": "175dff90-f300-488e-bad5-41928baa152e.mov"
+              },
+              {
+                "label": "IMG_0239.MOV",
+                "task_id": "1dg0kkxwnb0",
+                "att_id": "bc9eeb8c-e0f7-4325-8bab-ab678842687e.MOV"
+              }
+            ]
+          }
+        },
+        {
+          "day": "1",
+          "a": {
+            "date": "Tue Mar 3",
+            "rx": [
+              "IV Banamine, dose 2 of 2",
+              "IV DMSO, dose 2 of 2"
+            ]
+          },
+          "b": {
+            "date": "Tue Dec 8",
+            "badge": "planned",
+            "lines": [
+              "Dr. Ann to check back"
+            ],
+            "rx": [
+              "Banamine starts, after Bute; “next couple of days.” Dose, route, frequency not recorded yet"
+            ]
+          }
+        },
+        {
+          "day": "14",
+          "a": {
+            "date": "Mon Mar 16",
+            "rx": [
+              "Elevate vitamin E 1 scoop daily (to Mar 31)",
+              "Nano-E 10 mL daily (to Apr 10)"
+            ]
+          },
+          "b": null
+        },
+        {
+          "day": "15",
+          "a": {
+            "date": "Tue Mar 17",
+            "lines": [
+              "Injury record end date (a record date, not proof of recovery)"
+            ]
+          },
+          "b": null
+        },
+        {
+          "day": "18",
+          "a": {
+            "date": "Fri Mar 20",
+            "lines": [
+              "Chiro: suspected tibial nerve irritation; R hip and low-back restriction; hock fine"
+            ]
+          },
+          "b": null
+        },
+        {
+          "day": "~60",
+          "a": {
+            "date": "May 2026",
+            "lines": [
+              "Owner: about two months to get back to ~80%",
+              "May 13 bodywork: R hip and low back again"
+            ]
+          },
+          "b": null
+        }
+      ],
+      "note": "Both episodes: same leg, a nerve explanation raised, NSAID started day 0, no confirmed diagnosis. March’s notes record no dose amounts, gait detail, or response to meds; December’s Banamine dose and route are not yet recorded. Same leg and similar look do not establish the same cause."
+    },
+    {
+      "type": "prose",
+      "title": "March event and recovery",
+      "aside": "2026 · from the health log",
+      "paras": [
+        "**Mar 2:** Kick, small inside-RH cut, and severe difficulty walking. The injury record identifies Dr. Lauren.",
+        "**Mar 2–3:** IV Banamine and IV DMSO recorded once daily for two days. Banamine is an anti-inflammatory pain medication; DMSO is also used to address inflammation. The records do not state the vet’s rationale, doses, or response.",
+        "**Mar 16 onward:** Vitamin E records start on the same date: Elevate 1 scoop daily through Mar 31 and Nano-E 10 mL daily through Apr 10. Their overlap is how the log is recorded; the individual notes do not state why they were given or whether both were administered throughout.",
+        "**Mar 17:** Injury record end date. This is a record date, not evidence she had fully recovered.",
+        "**Mar 20:** Chiropractic record notes suspected tibial nerve irritation, right hip and low-back restriction; the original note says the hock was fine. This was a suspicion, not a confirmed diagnosis.",
+        "**Following months:** Owner later recalled it took a couple of months for Mickey to get back to about 80%. A May 13 bodywork record again lists her right hip and low back, but does not report her gait or link its findings definitively to the kick."
+      ],
+      "note": "March’s available notes do not describe the day-by-day gait, swelling, weight-bearing, or response to medication. No direct comparison of those details is documented."
+    },
+    {
+      "type": "timeline",
+      "title": "Right hind history",
+      "aside": "oldest → today",
+      "events": [
+        {
+          "date": "Jan 13, 2025",
+          "title": "RH abscess rupture",
+          "text": "Soft heel & frog RR hoof 1/13–1/20."
+        },
+        {
+          "date": "Mar 2, 2026",
+          "title": "Lumbar / RH tibial nerve injury",
+          "text": "Mild kick from Ulyssa, small cut inside RH, could barely walk. Dr. Lauren. IV Banamine + IV DMSO daily for two days; record completed 3/17."
+        },
+        {
+          "date": "Oct 12, 2026",
+          "title": "RH cut and soreness first reported",
+          "text": "Owner reported cut on right hind and a large welt on belly."
+        },
+        {
+          "date": "Oct 19, 2026",
+          "title": "RH cut and swollen splint area, sore on flexion",
+          "text": "Dr. Jon: possible splint bone fracture; X-ray if swelling persists. Later owner/invoice correction identifies RH; original transcribed vet note says LH. Prescribed Bute 2 g daily x4d, then Equioxx 1 tablet daily x10d; wash and Vetasan or Desitin for the wound. Barn follow-up: washed and silver products Oct 20; washed Oct 22."
+        },
+        {
+          "date": "Nov 24, 2026",
+          "title": "RH recheck: considered resolved",
+          "text": "Visit notes considered RH splint area resolved; no X-ray at recheck. Reconsider imaging if it flares again."
+        },
+        {
+          "date": "Dec 3, 2026",
+          "title": "Trim only",
+          "text": "Eischens."
+        },
+        {
+          "date": "Dec 7, 2026",
+          "title": "Acute, severe RH lameness",
+          "text": "ER call.",
+          "now": true
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "title": "Diagnoses",
+      "rows": [
+        [
+          "**PPID (Cushing’s)**",
+          "Recorded PPID; 4/15/25 post-TRH ACTH 201 pg/mL (Cornell 095003-25). Prascend started 4/29/25 at 1 tablet daily; 1.5 tablets from 7/18/25, 2 tablets from 9/2/25."
+        ],
+        [
+          "**Insulin dysregulation**",
+          "Insulin >200 (4/15/25) → 61.41 (7/17/25) → 17.53 (9/23/25) → 28.17 (December report) → 19.83 (September 2026 report). Leptin elevated in July 2025, December 2025 and September 2026 reports; April 2025 was in range. February 2026 source report not located."
+        ],
+        [
+          "**Low T4**",
+          "0.59–0.99 µg/dL in verified July 2025, December 2025 and September 2026 reports; Cornell notes low T4 may be secondary to PPID/EMS. No thyroid medication identified in the reviewed active records."
+        ],
+        [
+          "**Mild chronic anemia**",
+          "Low HCT on the three CBCs shown: 26.9% (9/23/25), 28.9% (3/2/26), 27.4% (9/1/26); ref 30–49%."
+        ],
+        [
+          "**Gait / stiffness**",
+          "IV Legend since 12/2024 for gait and flexibility; Adequan IM series 9/23–10/17/25."
+        ]
+      ]
+    },
+    {
+      "type": "lines",
+      "title": "Other injuries & history",
+      "items": [
+        "**Sep 2025** Blown hoof abscess; original task notes identify LF, treated with Silvetrasol and Artimud; marked resolved Sept 10.",
+        "**Aug 2026** Bright red blood R nostril, ~1.5 in. up, painful",
+        "**Aug 2025** Possible colic: refused hay, lying down, HR 64 / RR 28 / T 100°F; Banamine; HR 33 by 2 hr",
+        "**2024–2025** Recurrent swollen / gunky R eye (Aug 2024, May 2025, Jul 2025)",
+        "**Aug 2024** Abdominal ultrasound; CBC w/ SAA >150; penicillin",
+        "**Recurring** Thrush; rain rot; itchy/rubbed tail area in summer; heat cycles noted"
+      ]
+    },
+    {
+      "type": "columns",
+      "cols": [
+        {
+          "title": "Current meds & feed",
+          "items": [
+            "**Prascend (pergolide):** 2 tablets PO daily · since 9/2/25",
+            "**IV Legend:** monthly maintenance · given 11/24/26; next scheduled in log 1/1/27",
+            "**Special Care:** 2 lb daily, AM · Nutrena",
+            "**Timothy pellets:** 1 lb daily, AM",
+            "**Platinum Performance DJ:** 2 scoops daily, AM",
+            "**TopLine:** 1.5 lb daily",
+            "**ProElite Sweat:** 1 scoop daily",
+            "**Hay:** free choice; barn target ~2% BW · Cardinal NWI & Rice Farm MN 1st crop; individual intake unknown"
+          ],
+          "note": "Low-NSC diet for insulin. No routine blanket."
+        },
+        {
+          "title": "Last 30 days",
+          "items": [
+            "**11/29/26** Chiro (Dr. Hal): evaluated, no adjustments needed",
+            "**11/24/26** Herd visit, Dr. Jon: IV Legend, Flu/Rhino vaccine, Equimax, dental float (tooth 411 missing), fecal collected (individual result not verified)",
+            "**11/14–11/28** Diarrhea reported Nov 14, cleared by Nov 28; cause and exact resolution date unknown",
+            "**11/27/26** Moved to Paddocks 1–4 (was Paddock 6)",
+            "**10/12/26** Large welt on belly reported"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "lines",
+      "title": "Vaccines & deworming",
+      "items": [
+        "**2026:** Rabies, Potomac, 6-Way 2/27 · Strangles 4/1, booster 6/4 · Flu/Rhino 11/24. **Deworming:** Ivermectin 2/27/26, Equimax 11/24/26 (avoid Quest+ in this older herd)."
+      ],
+      "warn": "Source check: displayed CBC/chem and endocrine values verified against available original reports. February 2026 endocrine results are omitted because the original report could not be located."
+    },
+    {
+      "type": "table",
+      "title": "Metabolic / endocrine",
+      "aside": "Cornell AHDC",
+      "head": [
+        "Test",
+        "Ref",
+        "4/15/25",
+        "7/17/25",
+        "9/23/25",
+        "Dec 2025*",
+        "Sep 2026*"
+      ],
+      "rows": [
+        [
+          "**Insulin** µIU/mL",
+          "10–40",
+          ">200 H",
+          "61.41 H",
+          "17.53",
+          "28.17",
+          "19.83"
+        ],
+        [
+          "**Leptin** ng/mL",
+          "1–10",
+          "5.8",
+          "16.36 H",
+          "–",
+          "32.59 H",
+          "20.99 H"
+        ],
+        [
+          "**ACTH pre-TRH** pg/mL",
+          "2–30",
+          "31.2 H",
+          "26.2",
+          "–",
+          "11",
+          "16.6"
+        ],
+        [
+          "**ACTH post-TRH** pg/mL",
+          "2–110",
+          "201 H",
+          "293 H",
+          "–",
+          "97.3",
+          "481 H"
+        ],
+        [
+          "**T4** µg/dL",
+          "1–3",
+          "1.55",
+          "0.973 L",
+          "–",
+          "0.59 L",
+          "0.99 L"
+        ],
+        [
+          "**Glucose** mg/dL",
+          "71–122",
+          "119",
+          "77",
+          "83",
+          "104",
+          "86"
+        ]
+      ],
+      "note": "* Cornell reports for December 2025 and September 2026 do not specify sample dates; they were received 12/12/25 and 9/3/26, respectively. The 9/23/25 glucose is from the in-house chemistry panel (reference 80–120 mg/dL). Cornell notes that fall TRH responses may be exaggerated. The February 2026 endocrine results are omitted because the original Cornell report could not be located."
+    },
+    {
+      "type": "bars",
+      "title": "Weights",
+      "aside": "lb",
+      "bars": [
+        [
+          "Sep 25",
+          1025,
+          0
+        ],
+        [
+          "Oct",
+          1115,
+          0
+        ],
+        [
+          "Nov",
+          1098,
+          0
+        ],
+        [
+          "Dec",
+          1100,
+          0
+        ],
+        [
+          "Feb 26",
+          990,
+          0
+        ],
+        [
+          "Mar",
+          1025,
+          0
+        ],
+        [
+          "Apr",
+          985,
+          0
+        ],
+        [
+          "May",
+          965,
+          0
+        ],
+        [
+          "Jun",
+          1010,
+          0
+        ],
+        [
+          "Jul",
+          975,
+          0
+        ],
+        [
+          "Aug",
+          940,
+          0
+        ],
+        [
+          "Sep",
+          950,
+          0
+        ],
+        [
+          "Oct",
+          1100,
+          1
+        ],
+        [
+          "Nov",
+          1095,
+          1
+        ],
+        [
+          "Dec 26",
+          1100,
+          1
+        ]
+      ],
+      "note": "Dark = scale (since Oct 2026); light = weight tape (earlier, less reliable). Measurement method changed in October, so the September and October values are not directly comparable. The cause of the difference is unknown."
+    },
+    {
+      "type": "table",
+      "title": "CBC & chemistry",
+      "aside": "Stillwater in-house",
+      "head": [
+        "Test",
+        "Ref",
+        "9/23/25",
+        "3/2/26",
+        "9/1/26"
+      ],
+      "rows": [
+        [
+          "**HCT** %",
+          "30–49",
+          "26.9 L",
+          "28.9 L",
+          "27.4 L"
+        ],
+        [
+          "**RBC** 10⁶/µL",
+          "5.3–10.5",
+          "5.03 L",
+          "5.23 L",
+          "5.3"
+        ],
+        [
+          "**HGB** g/dL",
+          "10–17",
+          "10.1",
+          "10.1",
+          "10.3"
+        ],
+        [
+          "**WBC** 10³/µL",
+          "5–12",
+          "5.15",
+          "5.7",
+          "5.67"
+        ],
+        [
+          "**NEU** 10³/µL",
+          "2.16–6.96",
+          "3.06",
+          "3.58",
+          "3.78"
+        ],
+        [
+          "**PLT** 10³/µL",
+          "90–380",
+          "175",
+          "125",
+          "175"
+        ],
+        [
+          "**CK** U/L",
+          "50–400",
+          "123",
+          "136",
+          "392"
+        ],
+        [
+          "**AST** U/L",
+          "100–360",
+          "252",
+          "284",
+          "271"
+        ],
+        [
+          "**LDH** U/L",
+          "0–400",
+          "405 H",
+          "311",
+          "518 H"
+        ],
+        [
+          "**GGT** U/L",
+          "10–37",
+          "25",
+          "22",
+          "32"
+        ],
+        [
+          "**T. bili** mg/dL",
+          "0–2.5",
+          "0.8",
+          "1.7",
+          "1.1"
+        ],
+        [
+          "**BUN** mg/dL",
+          "10–25",
+          "21.1",
+          "16.5",
+          "16.5"
+        ],
+        [
+          "**Creat** mg/dL",
+          "0.7–1.8",
+          "0.9",
+          "0.8",
+          "1.1"
+        ],
+        [
+          "**TP** g/dL",
+          "5.5–8.0",
+          "5.9",
+          "6.6",
+          "6.8"
+        ],
+        [
+          "**Albumin** g/dL",
+          "2.8–3.9",
+          "2.9",
+          "3.1",
+          "3"
+        ],
+        [
+          "**Globulin** g/dL",
+          "2.8–4.8",
+          "3",
+          "3.5",
+          "3.8"
+        ],
+        [
+          "**Glucose** mg/dL",
+          "80–120",
+          "83",
+          "109",
+          "89"
+        ],
+        [
+          "**Na** mEq/L",
+          "130–142",
+          "133",
+          "130",
+          "138"
+        ],
+        [
+          "**K** mEq/L",
+          "2.4–4.6",
+          "4.3",
+          "3.7",
+          "3.5"
+        ],
+        [
+          "**Cl** mEq/L",
+          "95–108",
+          "91 L",
+          "94 L",
+          "96"
+        ],
+        [
+          "**Ca** mg/dL",
+          "11.0–14.2",
+          "12.1",
+          "12.8",
+          "12.4"
+        ],
+        [
+          "**Phos** mg/dL",
+          "1.5–4.5",
+          "3.1",
+          "3.3",
+          "2.7"
+        ]
+      ],
+      "note": "Fecals: no ova 10/18/25, 12/2/25, 2/27/26 · 11/24/26 individual result not verified. Coggins negative 2/27/26."
+    },
+    {
+      "type": "footer",
+      "text": "Compiled from Keystone Barn’s Horse Health Log on 12/7/26 (Brain’s “Mickey ER Vet Handoff”). Displayed CBC/chem and endocrine values checked against available original Stillwater and Cornell reports. February 2026 endocrine results omitted: original report not located. December 2025 and September 2026 Cornell sample dates not provided on the reports."
+    }
+  ],
+  "media": [
+    {
+      "task_id": "86e0fq2f9",
+      "att_id": "db260728-b6be-4ffc-838d-0b14cd5839dd.mov",
+      "kind": "video",
+      "title": "IMG_1771.mov",
+      "from": "March 2026 · after the kick",
+      "date": "Mar 2, 2026",
+      "mimetype": "video/quicktime"
+    },
+    {
+      "task_id": "1dg0kkxwnb0",
+      "att_id": "9c567f40-c188-4ba5-a4bd-e72ea254e82c.mov",
+      "kind": "video",
+      "title": "IMG_0237.mov",
+      "from": "December 2026 · no known kick",
+      "date": "Dec 7, 2026",
+      "mimetype": "video/quicktime"
+    },
+    {
+      "task_id": "1dg0kkxwnb0",
+      "att_id": "175dff90-f300-488e-bad5-41928baa152e.mov",
+      "kind": "video",
+      "title": "IMG_0238.mov",
+      "from": "December 2026 · no known kick",
+      "date": "Dec 7, 2026",
+      "mimetype": "video/quicktime"
+    },
+    {
+      "task_id": "1dg0kkxwnb0",
+      "att_id": "bc9eeb8c-e0f7-4325-8bab-ab678842687e.MOV",
+      "kind": "video",
+      "title": "IMG_0239.MOV",
+      "from": "December 2026 · no known kick",
+      "date": "Dec 7, 2026",
+      "mimetype": "video/quicktime"
     }
   ],
   "general_label": "Dr. Ann's findings and plan"

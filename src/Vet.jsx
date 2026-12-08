@@ -86,6 +86,154 @@ function Notes({ itemId, notes, open, onOpen, draft, setDraft, onSend, always })
   );
 }
 
+// Lab cells like "61.41 H" / "0.59 L" -> flagged in rust.
+function Cell({ v }) {
+  const m = /^(.*\S)\s+([HL])$/.exec(String(v));
+  return m ? <span className="ho-flag">{m[1]} <small>{m[2]}</small></span> : <Rich text={v} />;
+}
+
+function SecHead({ title, aside }) {
+  return (
+    <div className="ho-sech">
+      <h3>{title}</h3>
+      {aside && <span>{aside}</span>}
+    </div>
+  );
+}
+
+const mediaSrc = (m) => `${API}/api/appt-media/${m.task_id}/${encodeURIComponent(m.att_id)}`;
+
+function CompareCell({ c }) {
+  if (!c) return <td className="ho-notyet">not yet</td>;
+  return (
+    <td>
+      <div className="ho-cdate">{c.date}{c.badge && <span className="ho-badge">{c.badge}</span>}</div>
+      {(c.lines || []).map((l, i) => <div key={i}>{l}</div>)}
+      {(c.rx || []).map((r, i) => <div key={"r" + i} className="ho-rx"><b>Rx</b> {r}</div>)}
+      {c.video?.length > 0 && (
+        <div className="ho-vid">▶ Video {c.video.map((v) => (
+          <a key={v.att_id} href={mediaSrc(v)} target="_blank" rel="noreferrer">{v.label}</a>
+        ))}</div>
+      )}
+    </td>
+  );
+}
+
+// Handoff-style blocks (Brain's "ER Vet Handoff" artifact look) for JSON visits.
+function Block({ b }) {
+  switch (b.type) {
+    case "alert":
+      return (
+        <div className="ho-alert">
+          <div className="ho-alert-label">{b.label}</div>
+          <div className="ho-alert-title">{b.title}</div>
+          {b.lines.map((l, i) => <p key={i}><Rich text={l} /></p>)}
+        </div>
+      );
+    case "cards":
+      return <div className="ho-cards">{b.cards.map((c) => (
+        <div key={c.title} className="ho-card"><h4>{c.title}</h4><p><Rich text={c.text} /></p></div>
+      ))}</div>;
+    case "facts":
+      return <div className="ho-facts">{b.items.map((f) => (
+        <div key={f.label}><div className="ho-facts-l">{f.label}</div><div><Rich text={f.value} /></div></div>
+      ))}</div>;
+    case "compare":
+      return (
+        <section className="ho-sec">
+          <SecHead title={b.title} aside={b.aside} />
+          <div className="ho-tablewrap">
+            <table className="ho-table ho-compare">
+              <thead><tr><th>Day</th><th>{b.cols[0]}</th><th>{b.cols[1]}</th></tr></thead>
+              <tbody>{b.rows.map((r) => (
+                <tr key={r.day}><td className="ho-day">{r.day}</td><CompareCell c={r.a} /><CompareCell c={r.b} /></tr>
+              ))}</tbody>
+            </table>
+          </div>
+          {b.note && <p className="ho-note">{b.note}</p>}
+        </section>
+      );
+    case "prose":
+      return (
+        <section className="ho-sec">
+          <SecHead title={b.title} aside={b.aside} />
+          {b.paras.map((t, i) => <p key={i} className="ho-para"><Rich text={t} /></p>)}
+          {b.note && <p className="ho-note">{b.note}</p>}
+        </section>
+      );
+    case "timeline":
+      return (
+        <section className="ho-sec">
+          <SecHead title={b.title} aside={b.aside} />
+          <div className="ho-tl">{b.events.map((e, i) => (
+            <div key={i} className="ho-tl-ev" data-now={e.now ? "1" : "0"}>
+              <div className="ho-tl-date">{e.date}</div>
+              <div className="ho-tl-title">{e.title}</div>
+              {e.text && <div className="ho-tl-text">{e.text}</div>}
+            </div>
+          ))}</div>
+        </section>
+      );
+    case "table":
+      return (
+        <section className="ho-sec">
+          <SecHead title={b.title} aside={b.aside} />
+          <div className="ho-tablewrap">
+            <table className={"ho-table" + (b.head ? " ho-num" : " ho-kv")}>
+              {b.head && <thead><tr>{b.head.map((h) => <th key={h}>{h}</th>)}</tr></thead>}
+              <tbody>{b.rows.map((r, i) => (
+                <tr key={i}>{r.map((c, j) => <td key={j}>{b.head ? <Cell v={c} /> : <Rich text={c} />}</td>)}</tr>
+              ))}</tbody>
+            </table>
+          </div>
+          {b.note && <p className="ho-note">{b.note}</p>}
+        </section>
+      );
+    case "lines":
+      return (
+        <section className="ho-sec">
+          <SecHead title={b.title} aside={b.aside} />
+          {b.items.map((t, i) => <p key={i} className="ho-line"><Rich text={t} /></p>)}
+          {b.warn && <div className="ho-warn">{b.warn}</div>}
+        </section>
+      );
+    case "columns":
+      return (
+        <div className="ho-cols">{b.cols.map((c) => (
+          <section key={c.title} className="ho-sec">
+            <SecHead title={c.title} />
+            {c.items.map((t, i) => <p key={i} className="ho-line"><Rich text={t} /></p>)}
+            {c.note && <p className="ho-note">{c.note}</p>}
+          </section>
+        ))}</div>
+      );
+    case "bars": {
+      const vals = b.bars.map((x) => x[1]);
+      const lo = Math.min(...vals) - 60;
+      const hi = Math.max(...vals);
+      return (
+        <section className="ho-sec">
+          <SecHead title={b.title} aside={b.aside} />
+          <div className="ho-bars-box">
+            <div className="ho-bars">{b.bars.map(([label, v, dark], i) => (
+              <div key={i} className="ho-bar">
+                <span className="ho-bar-v">{v}</span>
+                <div className="ho-bar-fill" data-dark={dark ? "1" : "0"} style={{ height: `${Math.round(((v - lo) / (hi - lo)) * 100)}%` }} />
+                <span className="ho-bar-l">{label}</span>
+              </div>
+            ))}</div>
+            {b.note && <p className="ho-note">{b.note}</p>}
+          </div>
+        </section>
+      );
+    }
+    case "footer":
+      return <p className="ho-footer">{b.text}</p>;
+    default:
+      return null;
+  }
+}
+
 function Body({ blocks }) {
   return blocks.map((b, i) => (b.ul
     ? <InfoItems key={i} items={b.ul} />
@@ -115,7 +263,7 @@ function Media({ media }) {
             <div className="vt-media-from">{g.key || "This appointment"}</div>
             <div className="vt-media">
               {g.items.map((m) => {
-                const src = `${API}/api/appt-media/${m.task_id}/${encodeURIComponent(m.att_id)}`;
+                const src = mediaSrc(m);
                 return (
                   <figure key={m.att_id}>
                     {m.kind === "video"
@@ -380,6 +528,7 @@ export default function Vet() {
     })
     : (
       <>
+        {(L.blocks_before || []).map((b, i) => <Block key={"bb" + i} b={b} />)}
         {(L.info_before || []).map((s, i) => <InfoSection key={"b" + i} s={s} />)}
         {L.groups.map((g) => {
           const color = HORSE_COLOR[g.name];
@@ -398,6 +547,7 @@ export default function Vet() {
           );
         })}
         {(L.info_after || []).map((s, i) => <InfoSection key={"a" + i} s={s} />)}
+        {(L.blocks_after || []).map((b, i) => <Block key={"ba" + i} b={b} />)}
       </>
     );
   const general = (
@@ -441,8 +591,9 @@ export default function Vet() {
 
       <div className="vt-head">
         {L.eyebrow && <div className="vt-eyebrow">{L.eyebrow}</div>}
-        <h2 className="vt-title">{L.title}</h2>
+        <h2 className="vt-title">{L.heading || L.title}</h2>
         {L.subtitle && <p className="vt-intro">{L.subtitle}</p>}
+        {(L.sublines || []).map((t, i) => <p key={i} className="vt-intro"><Rich text={t} /></p>)}
       </div>
 
       {L.header && (
