@@ -145,6 +145,144 @@ def parse_description(md):
     return {"sections": sections, "done_in_doc": done}
 
 
+# --- vet appointments: Brain's "ER Vet Handoff" look ---------------------------
+# Meghann (2026-12-08): every vet appointment page should look like Brain's
+# "Mickey ER Vet Handoff" artifact. Brain writes the description in this shape
+# (the guide Brain follows is the "Vet appointment description format" page in
+# the ClickUp doc "🔌 Keystone Barn site: how ClickUp feeds it"):
+#
+#   text before the first ## heading      -> lines under the horse's name
+#   ## Presenting …                        -> rust alert box (first bold line = headline)
+#   ## any section made of ### subheads    -> grid of small cards
+#   ## Contacts / Care team / Who's who    -> "- **Label:** value" bullets as a fact strip
+#   ## … with - [ ] items                  -> checklist (ticks + notes on the site)
+#   ## … history / timeline                -> "- **Date — Title.** text" bullets as a timeline
+#   ## Weights + a | label | lb | table     -> bar chart ("scale" in a 3rd column = dark bar)
+#   | pipe | tables |                      -> tables; "61.41 H" / "0.59 L" flagged; "Rx: …" tagged
+#   ⚠️ line                                -> warning box;  *italic paragraph* / "Note: …" -> small note
+#   anything else                          -> text and bullets
+TABLE_ROW = re.compile(r"^\s*\|(.+)\|\s*$")
+TABLE_SEP = re.compile(r"^\s*\|?\s*:?-{2,}")
+FACT = re.compile(r"^\*\*(.+?):?\*\*:?\s*(.+)$")
+EVENT = re.compile(r"^\*\*(.+?)\s+[—–-]\s+(.+?)\*\*\s*(.*)$")
+NUM = re.compile(r"^[~<>]?\s*\d[\d,]*(\.\d+)?")
+
+
+def _cells(line):
+    return [_clean_cell(c) for c in TABLE_ROW.match(line).group(1).split("|")]
+
+
+def _clean_cell(c):
+    parts = re.split(r"<br\s*/?>", c, flags=re.I)
+    return "<br>".join(_clean(x) for x in parts if _clean(x))
+
+
+def parse_handoff(md):
+    """-> {intro: [lines], blocks: [...], groups: [...], done_in_doc: [...]}"""
+    intro, sections, cur = [], [], None
+    for raw in (md or "").splitlines():
+        h2 = re.match(r"^\s{0,3}##\s+(.+?)\s*#*\s*$", raw)
+        if h2 and not raw.lstrip().startswith("###"):
+            cur = {"name": _clean(h2.group(1)), "lines": []}
+            sections.append(cur)
+        elif cur is None:
+            if raw.strip() and not RULE.match(raw):
+                t = _clean(raw)
+                if t:
+                    intro.append(t)
+        else:
+            cur["lines"].append(raw)
+
+    blocks, groups, done = [], [], []
+    for sec in sections:
+        name, lines = sec["name"], [l for l in sec["lines"] if l.strip() and not RULE.match(l)]
+        low = name.lower()
+        checks = [l for l in lines if CHECK.match(l)]
+        tables, rest, tbl = [], [], None
+        for l in lines:
+            if TABLE_ROW.match(l):
+                if TABLE_SEP.match(l) and tbl is not None:
+                    continue
+                if tbl is None:
+                    tbl = []
+                    tables.append(tbl)
+                tbl.append(_cells(l))
+            else:
+                tbl = None
+                rest.append(l)
+        h3s = [l for l in rest if re.match(r"^\s{0,3}###\s", l)]
+        bullets = [BULLET.match(l) for l in rest if BULLET.match(l) and not CHECK.match(l)]
+        btexts = [_clean(b.group(2)) for b in bullets]
+        notes = [_clean(l) for l in rest if re.match(r"^\s*(\*[^*].*\*|_.*_|Note:.*)\s*$", l.strip())]
+        warns = [_clean(l) for l in rest if l.strip().startswith("⚠️")]
+        paras = [_clean(l) for l in rest
+                 if not BULLET.match(l) and not re.match(r"^\s{0,3}###\s", l)
+                 and _clean(l) not in notes and _clean(l) not in warns and _clean(l)]
+
+        if checks:
+            if paras or btexts:
+                blocks.append({"type": "lines", "title": None, "items": paras + btexts})
+            items = []
+            for l in checks:
+                c = CHECK.match(l)
+                text = _clean(c.group(3))
+                if not text:
+                    continue
+                title, detail = _split(text)
+                iid = _id(name, text)
+                items.append({"id": iid, "title": title, "detail": detail})
+                if c.group(2).lower() == "x":
+                    done.append(iid)
+            g = {"name": name, "tag": None, "meta": None, "items": items}
+            groups.append(g)
+            blocks.append({"type": "group", "name": name})
+            continue
+        if low.startswith("presenting"):
+            head = next((p for p in paras if p.startswith("**") and p.endswith("**")), None)
+            body = [p for p in paras if p != head] + btexts
+            blocks.append({"type": "alert", "label": name, "title": (head or "").strip("*"), "lines": body})
+            continue
+        if h3s and not tables:
+            cards, card = [], None
+            for l in rest:
+                m = re.match(r"^\s{0,3}###\s+(.+?)\s*$", l)
+                if m:
+                    card = {"title": _clean(m.group(1)), "text": ""}
+                    cards.append(card)
+                elif card is not None and _clean(l):
+                    card["text"] = (card["text"] + " " + _clean(BULLET.sub(r"\2", l))).strip()
+            blocks.append({"type": "cards", "title": name, "cards": cards})
+            continue
+        if re.search(r"contact|care team|who'?s who|people", low) and btexts and all(FACT.match(t) for t in btexts):
+            blocks.append({"type": "facts", "items": [
+                {"label": FACT.match(t).group(1), "value": FACT.match(t).group(2)} for t in btexts]})
+            continue
+        if re.search(r"history|timeline", low) and btexts and all(EVENT.match(t) for t in btexts):
+            evs = [{"date": EVENT.match(t).group(1), "title": EVENT.match(t).group(2).rstrip(".:"),
+                    "text": EVENT.match(t).group(3)} for t in btexts]
+            evs[-1]["now"] = True
+            blocks.append({"type": "timeline", "title": name, "events": evs})
+            continue
+        if "weight" in low and tables and len(tables[0]) > 2 and all(NUM.match(r[1] or "") for r in tables[0][1:] if len(r) > 1):
+            rows = tables[0][1:]
+            bars = [[r[0], int(float(NUM.match(r[1]).group(0).lstrip("~<> ").replace(",", ""))),
+                     1 if len(r) > 2 and "scale" in r[2].lower() else 0] for r in rows]
+            blocks.append({"type": "bars", "title": name, "bars": bars, "note": " ".join(paras + notes) or None})
+            continue
+        if tables:
+            for i, t in enumerate(tables):
+                blocks.append({"type": "table", "title": name if i == 0 else None, "head": t[0], "rows": t[1:],
+                               "note": " ".join(notes) or None if i == len(tables) - 1 else None})
+            if paras or btexts:
+                blocks.insert(len(blocks) - len(tables), {"type": "lines", "title": None, "items": paras + btexts})
+            if warns:
+                blocks.append({"type": "lines", "title": None, "items": [], "warn": " ".join(warns)})
+            continue
+        blocks.append({"type": "lines", "title": name, "items": paras + btexts,
+                       "warn": " ".join(warns) or None, "note": " ".join(notes) or None})
+    return {"intro": intro, "blocks": blocks, "groups": groups, "done_in_doc": done}
+
+
 def _day(ms):
     return datetime.fromtimestamp(int(ms) / 1000, BARN_TZ)
 
@@ -256,6 +394,12 @@ class _Appts:
             people.append(_kind(t.get("name")))
         groups = [{"name": s["name"] or "Checklist", "tag": None, "meta": None, "items": s["items"]}
                   for s in parsed["sections"] if s["items"]]
+        handoff = None
+        if _kind(t.get("name")).lower().startswith("vet"):
+            # vet appointments get the handoff look (see parse_handoff)
+            handoff = parse_handoff(md)
+            groups = handoff["groups"]
+            parsed["done_in_doc"] = handoff["done_in_doc"]
         seed = {
             "eyebrow": f"Keystone Barn · {d:%a} {d:%b}. {d.day}, {d.year}",
             "title": t.get("name") or "Appointment",
@@ -263,7 +407,10 @@ class _Appts:
             "task_id": task_id,
             "horse": horse,
             "people": people,
-            "sections": parsed["sections"],
+            "sections": None if handoff else parsed["sections"],
+            "blocks": handoff["blocks"] if handoff else None,
+            "sublines": handoff["intro"] if handoff else None,
+            "heading": (horse or None) if handoff else None,
             "groups": groups,
             "media": media,
             "done_in_doc": parsed["done_in_doc"],

@@ -95,8 +95,8 @@
 .ho-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .ho-table th { text-align: left; font: 600 11.5px "Archivo Narrow", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #9a5228; padding: 9px 10px; border-bottom: 1px solid var(--rule-2); white-space: nowrap; }
 .ho-table td { padding: 8px 10px; border-top: 1px solid var(--rule-2); vertical-align: top; line-height: 1.4; }
-.ho-num td:nth-child(n+3), .ho-num th:nth-child(n+3) { text-align: right; white-space: nowrap; }
-.ho-num td:nth-child(2) { color: var(--ink-3); white-space: nowrap; }
+.ho-table .ho-n { text-align: right; white-space: nowrap; }
+.ho-num td:first-child { white-space: nowrap; }
 .ho-kv td:first-child { width: 28%; min-width: 130px; }
 .ho-flag { color: #9a5228; font-weight: 700; }
 .ho-flag small { font-size: 10px; }

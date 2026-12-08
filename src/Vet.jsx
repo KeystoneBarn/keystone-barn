@@ -87,12 +87,22 @@ function Notes({ itemId, notes, open, onOpen, draft, setDraft, onSend, always })
 }
 
 // Lab cells like "61.41 H" / "0.59 L" -> flagged in rust.
-function Cell({ v }) {
+function Flag({ v }) {
   const m = /^(.*\S)\s+([HL])$/.exec(String(v));
   return m ? <span className="ho-flag">{m[1]} <small>{m[2]}</small></span> : <Rich text={v} />;
 }
 
+// Table cell: "<br>"-separated lines; "Rx: …" lines get the Rx tag.
+function Cell({ v }) {
+  const parts = String(v ?? "").split(/<br\s*\/?>/i);
+  if (parts.length === 1 && !/^Rx\b/i.test(parts[0])) return <Flag v={parts[0]} />;
+  return parts.map((t, i) => (/^Rx\b[:\s]*/i.test(t)
+    ? <div key={i} className="ho-rx"><b>Rx</b> {t.replace(/^Rx\b[:\s]*/i, "")}</div>
+    : <div key={i}><Flag v={t} /></div>));
+}
+
 function SecHead({ title, aside }) {
+  if (!title) return null;
   return (
     <div className="ho-sech">
       <h3>{title}</h3>
@@ -174,21 +184,25 @@ function Block({ b }) {
           ))}</div>
         </section>
       );
-    case "table":
+    case "table": {
+      // a column is numeric (right-aligned) when every value in it is a short number / "–"
+      const isNum = (v) => /^[~<>]?\s*(\d[\d.,]*|–|-)(\s*[HL])?$/.test(String(v ?? "").trim());
+      const numCol = (j) => j > 0 && b.rows.every((r) => isNum(r[j]));
       return (
         <section className="ho-sec">
           <SecHead title={b.title} aside={b.aside} />
           <div className="ho-tablewrap">
             <table className={"ho-table" + (b.head ? " ho-num" : " ho-kv")}>
-              {b.head && <thead><tr>{b.head.map((h) => <th key={h}>{h}</th>)}</tr></thead>}
+              {b.head && <thead><tr>{b.head.map((h, j) => <th key={j} className={numCol(j) ? "ho-n" : undefined}>{h}</th>)}</tr></thead>}
               <tbody>{b.rows.map((r, i) => (
-                <tr key={i}>{r.map((c, j) => <td key={j}>{b.head ? <Cell v={c} /> : <Rich text={c} />}</td>)}</tr>
+                <tr key={i}>{r.map((c, j) => <td key={j} className={numCol(j) ? "ho-n" : undefined}><Cell v={c} /></td>)}</tr>
               ))}</tbody>
             </table>
           </div>
           {b.note && <p className="ho-note">{b.note}</p>}
         </section>
       );
+    }
     case "lines":
       return (
         <section className="ho-sec">
@@ -507,7 +521,27 @@ export default function Vet() {
     const n = items.filter((i) => checks[i.id]).length;
     return <div className="vt-count" data-full={n === items.length ? "1" : "0"}>{n}/{items.length}</div>;
   };
-  const sections = L.sections
+  const groupCard = (g) => {
+    const color = HORSE_COLOR[g.name];
+    return (
+      <section key={g.name} className="vt-card" style={color ? { "--hc": color } : undefined}>
+        <div className="vt-card-h">
+          <div>
+            <h3>{color && <span className="vt-dot" />}{g.name}</h3>
+            {g.tag && <span className="vt-tag">{g.tag}</span>}
+            {g.meta && <div className="vt-meta">{g.meta}</div>}
+          </div>
+          {counter(g.items)}
+        </div>
+        {g.items.map(item)}
+      </section>
+    );
+  };
+  const sections = L.blocks
+    ? L.blocks.map((b, i) => (b.type === "group"
+      ? groupCard(L.groups.find((g) => g.name === b.name) || { name: b.name, items: [] })
+      : <Block key={"k" + i} b={b} />))
+    : L.sections
     ? L.sections.map((sec, si) => {
       const color = HORSE_COLOR[sec.name];
       const lead = sec.body.filter((b) => !b.after);
