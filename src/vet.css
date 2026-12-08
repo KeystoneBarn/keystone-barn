@@ -52,3 +52,24 @@
 .vt-info-list li { margin: 4px 0; }
 .vt-info-list .vt-info-list { margin-top: 4px; }
 .vt-info-note { font-style: italic; color: var(--ink-2); }
+
+/* appointment pages: untitled text blocks, photos/videos, summary, folded prep */
+.vt-info-top { padding-top: 12px; }
+.vt-media-group { margin-bottom: 10px; }
+.vt-media-from { font: 600 13px "Archivo Narrow", sans-serif; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); margin: 4px 0 6px; }
+.vt-media { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.vt-media figure { margin: 0; }
+.vt-media video, .vt-media img { width: 100%; max-height: 320px; object-fit: contain; background: #000; border-radius: 8px; display: block; }
+.vt-media figcaption { font-size: 12.5px; color: var(--ink-3); margin-top: 3px; }
+.vt-summary { border-left-color: var(--galv); }
+.vt-sum-h { font: 600 13px "Archivo Narrow", sans-serif; letter-spacing: .04em; text-transform: uppercase; color: var(--galv); margin: 12px 0 4px; }
+.vt-sum-item { display: flex; gap: 8px; margin: 4px 0; font-size: 15px; }
+.vt-sum-item > span { flex: none; width: 16px; color: var(--galv); font-weight: 700; }
+.vt-sum-skip { color: var(--ink-3); }
+.vt-sum-who { color: var(--ink-3); font-size: 13.5px; }
+.vt-sum-note { font-size: 14.5px; color: var(--ink-2); margin-top: 2px; white-space: pre-wrap; }
+.vt-sum-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.vt-post { background: var(--iodine); color: #fff; border: none; border-radius: 999px; padding: 6px 14px; font: 600 14px "Source Sans 3", sans-serif; cursor: pointer; }
+.vt-post:disabled { opacity: .6; }
+.vt-prep { margin-top: 6px; }
+.vt-prep > summary { cursor: pointer; font: 600 15px "Source Sans 3", sans-serif; color: var(--iodine); padding: 10px 2px; }

@@ -8,8 +8,13 @@
   * JSON visits in backend/checklists/<id>.json marked "vet": true, for a
     hand-written prep sheet (e.g. mickey-2026-12-08): optional coloured
     header, info sections before/after the checklist, own list of names.
+  * One page per 🏥Appointment task (backend/appointments_live.py), list id
+    "appt-<task id>": the task's description, in order (L.sections), plus
+    photos/videos from the task and the tasks it links to (L.media).
   Ticks and notes are saved on the site (not in ClickUp) by the shared
   checklist API (backend/checklist.py), separately for each visit.
+  Once the visit day has passed, a summary of ticks + notes sits on top and
+  the prep folds away underneath; "Add to ClickUp task" posts it as a comment.
 */
 import { useCallback, useEffect, useState } from "react";
 import { HORSE_COLOR } from "./data";
@@ -81,6 +86,109 @@ function Notes({ itemId, notes, open, onOpen, draft, setDraft, onSend, always })
   );
 }
 
+function Body({ blocks }) {
+  return blocks.map((b, i) => (b.ul
+    ? <InfoItems key={i} items={b.ul} />
+    : <p key={i}><Rich text={b.p} /></p>));
+}
+
+const todayStr = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+function Media({ media }) {
+  if (!media?.length) return null;
+  const groups = [];
+  for (const m of media) {
+    const key = m.from || "";
+    let g = groups.find((x) => x.key === key);
+    if (!g) groups.push(g = { key, items: [] });
+    g.items.push(m);
+  }
+  return (
+    <section className="vt-card vt-info">
+      <div className="vt-card-h"><div><h3>📷 Photos &amp; videos</h3></div></div>
+      <div className="vt-info-body">
+        {groups.map((g) => (
+          <div key={g.key} className="vt-media-group">
+            <div className="vt-media-from">{g.key || "This appointment"}</div>
+            <div className="vt-media">
+              {g.items.map((m) => {
+                const src = `${API}/api/appt-media/${m.task_id}/${encodeURIComponent(m.att_id)}`;
+                return (
+                  <figure key={m.att_id}>
+                    {m.kind === "video"
+                      ? <video src={src} controls playsInline preload="metadata" />
+                      : <a href={src} target="_blank" rel="noreferrer"><img src={src} alt={m.title} loading="lazy" /></a>}
+                    <figcaption>{m.date || m.title}</figcaption>
+                  </figure>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Summary({ L, checks, notes, posts, onCopy, onPost, copied, posting }) {
+  const by = {};
+  for (const n of notes) (by[n.item_id] = by[n.item_id] || []).push(n);
+  const general = by[GENERAL] || [];
+  const skipped = [];
+  const rows = L.groups.map((g) => {
+    const items = g.items.filter((it) => {
+      const hit = checks[it.id] || by[it.id];
+      if (!hit) skipped.push(it);
+      return hit;
+    });
+    return { g, items };
+  }).filter((x) => x.items.length);
+  const last = posts?.length ? posts[posts.length - 1] : null;
+  return (
+    <section className="vt-card vt-summary">
+      <div className="vt-card-h"><div><h3>📋 Visit summary</h3>
+        <div className="vt-meta">What was checked and noted at this visit</div></div></div>
+      <div className="vt-info-body">
+        {general.length > 0 && (
+          <>
+            <div className="vt-sum-h">{L.general_label || "General notes"}</div>
+            {general.map((n) => <div key={n.id} className="vt-note">{n.text}<small>{n.who} · {fmt(n.at)}</small></div>)}
+          </>
+        )}
+        {rows.map(({ g, items }) => (
+          <div key={g.name}>
+            <div className="vt-sum-h">{g.name}</div>
+            {items.map((it) => (
+              <div key={it.id} className="vt-sum-item">
+                <span>{checks[it.id] ? "✓" : "○"}</span>
+                <div>
+                  {it.title}{checks[it.id] && <span className="vt-sum-who"> · {checks[it.id].who}</span>}
+                  {(by[it.id] || []).map((n) => <div key={n.id} className="vt-sum-note">{n.text} <small>— {n.who}</small></div>)}
+                </div>
+              </div>
+            ))}
+          </div>
+        ))}
+        {skipped.length > 0 && (
+          <>
+            <div className="vt-sum-h">Not covered</div>
+            {skipped.map((it) => <div key={it.id} className="vt-sum-item vt-sum-skip"><span>○</span><div>{it.title}</div></div>)}
+          </>
+        )}
+        {!general.length && !rows.length && <p className="vt-info-note">Nothing checked or noted yet.</p>}
+        <div className="vt-sum-actions">
+          <button className="vt-share" onClick={onCopy}>{copied ? "Copied" : "Copy summary"}</button>
+          {L.task_id && <button className="vt-post" disabled={posting} onClick={onPost}>{posting ? "Adding…" : last ? "Add to ClickUp task again" : "Add to ClickUp task"}</button>}
+        </div>
+        {last && <div className="vt-by">✓ Added to the ClickUp task by {last.who} · {fmt(last.at)}</div>}
+      </div>
+    </section>
+  );
+}
+
 export default function Vet() {
   const [visits, setVisits] = useState(null);
   const [listId, setListId] = useState(visitFromHash);
@@ -91,6 +199,8 @@ export default function Vet() {
   const [open, setOpen] = useState(() => new Set());
   const [drafts, setDrafts] = useState({});
   const [copied, setCopied] = useState(false);
+  const [sumCopied, setSumCopied] = useState(false);
+  const [posting, setPosting] = useState(false);
 
   // Visit list: refresh every 5 minutes (the server re-reads ClickUp every 5).
   useEffect(() => {
@@ -186,12 +296,29 @@ export default function Vet() {
     } catch { /* share sheet closed */ }
   };
 
+  const copySummary = async () => {
+    try {
+      const r = await fetch(base + "/summary", { cache: "no-store" });
+      const { text } = await r.json();
+      await navigator.clipboard.writeText(text);
+      setSumCopied(true); setTimeout(() => setSumCopied(false), 2500);
+    } catch { setErr("Couldn't copy. Try again."); }
+  };
+  const postSummary = async () => {
+    if (!needMe()) return;
+    if (!window.confirm("Add this summary to the ClickUp task as a comment?")) return;
+    setPosting(true);
+    try { await post("/summary", { who }); setErr(""); await loadState(); }
+    catch (e) { setErr(e.message); }
+    setPosting(false);
+  };
+
   if (!visits || !state) {
     return (
       <div className="vt-wrap">
         <p className="hx-empty">
           {failed
-            ? "No vet visit right now. Before the next visit, ask Brain to write one as a doc in the Horse Health Log with “Vet” in the name."
+            ? "No appointments right now. Each 🏥Appointment task in the Horse Health Log gets a page here; its description is the agenda."
             : "Loading the vet visit…"}
         </p>
       </div>
@@ -207,6 +334,79 @@ export default function Vet() {
     notes, setDraft, onSend: send,
     onOpen: (id) => setOpen((s) => new Set(s).add(id)),
   };
+
+  const after = L.date && L.date < todayStr();
+  const item = (it) => {
+    const c = checks[it.id];
+    return (
+      <div key={it.id} className="vt-item" data-done={c ? "1" : "0"}>
+        <div className="vt-row">
+          <button className="vt-box" aria-label={(c ? "Uncheck " : "Check ") + it.title} onClick={() => toggle(it.id)}>{c ? "✓" : ""}</button>
+          <div>
+            <div className="vt-it-title">{it.title}</div>
+            {it.detail && <div className="vt-it-detail">{it.detail}</div>}
+            {c && <div className="vt-by">✓ {c.who} · {fmt(c.at)}</div>}
+          </div>
+        </div>
+        <Notes {...noteProps} itemId={it.id} open={open.has(it.id)} draft={drafts[listId + it.id]} />
+      </div>
+    );
+  };
+  const counter = (items) => {
+    const n = items.filter((i) => checks[i.id]).length;
+    return <div className="vt-count" data-full={n === items.length ? "1" : "0"}>{n}/{items.length}</div>;
+  };
+  const sections = L.sections
+    ? L.sections.map((sec, si) => {
+      const color = HORSE_COLOR[sec.name];
+      const lead = sec.body.filter((b) => !b.after);
+      const tail = sec.body.filter((b) => b.after);
+      return (
+        <section key={si} className={"vt-card" + (sec.items.length ? "" : " vt-info")} style={color ? { "--hc": color } : undefined}>
+          {sec.name && (
+            <div className="vt-card-h">
+              <div><h3>{color && <span className="vt-dot" />}{sec.name}</h3></div>
+              {sec.items.length > 0 && counter(sec.items)}
+            </div>
+          )}
+          {lead.length > 0 && <div className={"vt-info-body" + (sec.name ? "" : " vt-info-top")}><Body blocks={lead} /></div>}
+          {sec.items.map(item)}
+          {tail.length > 0 && <div className="vt-info-body vt-info-top"><Body blocks={tail} /></div>}
+        </section>
+      );
+    })
+    : (
+      <>
+        {(L.info_before || []).map((s, i) => <InfoSection key={"b" + i} s={s} />)}
+        {L.groups.map((g) => {
+          const color = HORSE_COLOR[g.name];
+          return (
+            <section key={g.name} className="vt-card" style={color ? { "--hc": color } : undefined}>
+              <div className="vt-card-h">
+                <div>
+                  <h3>{color && <span className="vt-dot" />}{g.name}</h3>
+                  {g.tag && <span className="vt-tag">{g.tag}</span>}
+                  {g.meta && <div className="vt-meta">{g.meta}</div>}
+                </div>
+                {counter(g.items)}
+              </div>
+              {g.items.map(item)}
+            </section>
+          );
+        })}
+        {(L.info_after || []).map((s, i) => <InfoSection key={"a" + i} s={s} />)}
+      </>
+    );
+  const general = (
+    <section className="vt-card vt-general">
+      <div className="vt-card-h"><div><h3>{L.general_label || "General notes"}</h3><div className="vt-meta">Findings, decisions, who's doing what and when</div></div></div>
+      <Notes {...noteProps} itemId={GENERAL} always draft={drafts[listId + GENERAL]} />
+    </section>
+  );
+  const summary = (
+    <Summary L={L} checks={checks} notes={notes} posts={state.posts} copied={sumCopied} posting={posting}
+      onCopy={copySummary} onPost={postSummary} />
+  );
 
   return (
     <div className="vt-wrap">
@@ -246,47 +446,24 @@ export default function Vet() {
       </div>
       {err && <div className="vt-err">{err}</div>}
 
-      {(L.info_before || []).map((s, i) => <InfoSection key={"b" + i} s={s} />)}
-
-      {L.groups.map((g) => {
-        const n = g.items.filter((i) => checks[i.id]).length;
-        const color = HORSE_COLOR[g.name];
-        return (
-          <section key={g.name} className="vt-card" style={color ? { "--hc": color } : undefined}>
-            <div className="vt-card-h">
-              <div>
-                <h3>{color && <span className="vt-dot" />}{g.name}</h3>
-                {g.tag && <span className="vt-tag">{g.tag}</span>}
-                {g.meta && <div className="vt-meta">{g.meta}</div>}
-              </div>
-              <div className="vt-count" data-full={n === g.items.length ? "1" : "0"}>{n}/{g.items.length}</div>
-            </div>
-            {g.items.map((it) => {
-              const c = checks[it.id];
-              return (
-                <div key={it.id} className="vt-item" data-done={c ? "1" : "0"}>
-                  <div className="vt-row">
-                    <button className="vt-box" aria-label={(c ? "Uncheck " : "Check ") + it.title} onClick={() => toggle(it.id)}>{c ? "✓" : ""}</button>
-                    <div>
-                      <div className="vt-it-title">{it.title}</div>
-                      {it.detail && <div className="vt-it-detail">{it.detail}</div>}
-                      {c && <div className="vt-by">✓ {c.who} · {fmt(c.at)}</div>}
-                    </div>
-                  </div>
-                  <Notes {...noteProps} itemId={it.id} open={open.has(it.id)} draft={drafts[listId + it.id]} />
-                </div>
-              );
-            })}
-          </section>
-        );
-      })}
-
-      {(L.info_after || []).map((s, i) => <InfoSection key={"a" + i} s={s} />)}
-
-      <section className="vt-card vt-general">
-        <div className="vt-card-h"><div><h3>{L.general_label || "General notes"}</h3><div className="vt-meta">Findings, decisions, who's doing what and when</div></div></div>
-        <Notes {...noteProps} itemId={GENERAL} always draft={drafts[listId + GENERAL]} />
-      </section>
+      {after ? (
+        <>
+          {summary}
+          {general}
+          <details className="vt-prep">
+            <summary>Prep notes and checklist ({done} of {all.length} done)</summary>
+            {sections}
+            <Media media={L.media} />
+          </details>
+        </>
+      ) : (
+        <>
+          {sections}
+          <Media media={L.media} />
+          {general}
+          {(done > 0 || notes.length > 0) && summary}
+        </>
+      )}
     </div>
   );
 }

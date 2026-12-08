@@ -28,6 +28,7 @@ import contacts_live
 import care_live
 import tasks_live
 import approvals
+import appointments_live
 import vet_live
 import medical_live
 from checklist import router as checklist_router
@@ -64,6 +65,7 @@ def _start_clickup_feed():
     care_live.start()
     tasks_live.start()
     vet_live.start()
+    appointments_live.start()
     medical_live.start()
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "data", "zones.db")
@@ -429,6 +431,10 @@ def get_vet():
     # every visit the Vet tab can open, newest first: Brain's vet docs plus
     # JSON visits in backend/checklists/ marked "vet": true
     visits = payload.get("visits", []) + checklist_json_vet_visits()
+    # plus one page per 🏥Appointment task (appointments_live.py), unless a
+    # doc/JSON visit above already covers that appointment
+    covered = {v.get("task_id") for v in visits if v.get("task_id")}
+    visits += [v for v in appointments_live.visits() if v["task_id"] not in covered]
     payload["visits"] = sorted(visits, key=lambda v: v.get("date") or "", reverse=True)
     return payload
 

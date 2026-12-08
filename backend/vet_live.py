@@ -247,7 +247,8 @@ def vet_payload():
             "agenda": CACHE.agenda,
             "visits": [
                 {"list_id": a["list_id"], "title": a["title"],
-                 "date": _day(a.get("created") or a.get("updated"))}
+                 "date": DOC_TASK.get(a["doc_id"], (None, None))[1] or _day(a.get("created") or a.get("updated")),
+                 "task_id": DOC_TASK.get(a["doc_id"], (None, None))[0]}
                 for a in CACHE.by_doc.values()
             ],
         }
@@ -257,6 +258,11 @@ def _day(ts):
     if not ts:
         return None
     return time.strftime("%Y-%m-%d", time.localtime(ts))
+
+
+# Brain docs written before appointments carried their own agenda: which
+# appointment task each one belongs to (summary target) and the visit day.
+DOC_TASK = {"274d8-28797": ("1dg0kkxwf2j", "2026-12-03")}   # Dec 3 · Vet Appt: Herd
 
 
 def checklist_seed(doc_id):
@@ -276,4 +282,6 @@ def checklist_seed(doc_id):
         ],
         "done_in_doc": [i["id"] for g in a["groups"] for i in g["items"] if i["done_in_doc"]],
         "doc_updated": a.get("updated"),
+        "task_id": DOC_TASK.get(doc_id, (None, None))[0],
+        "date": DOC_TASK.get(doc_id, (None, None))[1],
     }
