@@ -1304,6 +1304,18 @@ a.bb-contact .bb-phone { white-space: nowrap; }   /* a number never breaks; long
 .tm-pen-label { font-family: "Archivo Narrow", sans-serif; font-weight: 700; font-size: 13px; text-transform: uppercase; fill: #5a4a3a; pointer-events: none; }
 .pm-svg.readonly .pm-hname { cursor: default; }
 .tm-pen-name { font-size: 18px; }
+/* real-angle barn map: its view box is about twice as wide, so text is set larger */
+.pm-svg.pm-real { max-width: 640px; }
+.pm-real .pm-hname.sm { font-size: 32px; }
+.pm-real .pm-pad-name { font-size: 40px; }
+.pm-real .pm-small-label { font-size: 15px; }
+.pm-real .pm-barn-label { font-size: 40px; }
+.pm-real .pm-aisle-label { font-size: 26px; }
+.pm-real .pm-room-label { font-size: 17px; }
+.pm-real .pm-hay { font-size: 22px; }
+.pm-real .tm-pasture-label { font-size: 26px; }
+.pm-real .tm-pasture-sub { font-size: 18px; }
+.pm-real .tm-pen-label { font-size: 16px; }
 
 /* ---------------------------------------------------------------- symptom guide (Products page) */
 .sg-wrap { margin: 18px 0 8px; display: grid; gap: 16px; }

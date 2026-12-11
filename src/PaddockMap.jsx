@@ -1,6 +1,13 @@
 /*
   Plan view of the barn and its eight paddocks, with each horse drawn where the
-  Paddocks board has it right now. North is up.
+  Paddocks board has it right now. North is up, and the barn sits at its real
+  slant and proportions, measured off Apple Maps' Dec 2026 aerial: the barn is
+  ~2.3x as long as it is wide, the north row is ~3/4 of the barn's width deep,
+  the south row ~1.4x, and the outdoor arena runs along the barn's west end.
+  Everything is drawn in the barn's own frame (x along the barn, west end to
+  east end; y across it, north wall to south wall) and rotated ANG degrees.
+  Horse names and paddock numbers are placed after the turn so they stay
+  upright.
 
   Layout from Meghann's hand sketch (2026-09-24):
     - The barn is the long band across the middle. Paddocks 1 | 2 sit on its
@@ -25,25 +32,28 @@
 */
 import { HORSE_COLOR } from "./data";
 
-// Layout and orientation follow the sketch; proportions are tidied so the
-// stalls are big enough to read a name in.
-const VIEW = { x: 0, y: 0, w: 600, h: 680 };
-
+const ANG = 31.5;                           // the barn's long walls run ESE at this slant
+const RAD = (ANG * Math.PI) / 180;
+const turn = ([x, y]) => [x * Math.cos(RAD) - y * Math.sin(RAD), x * Math.sin(RAD) + y * Math.cos(RAD)];
 const pts = (arr) => arr.map((p) => p.join(",")).join(" ");
 
-const TOP = 200, BOT = 460;                 // barn's north and south walls
-const WEST = 20, EAST = 510;                // barn / paddock west and east edges
-const FENCE_X = 235;                        // between pairs: 2|3 (permanent), 7|6 (electric)
-const SPLIT_W = 115, SPLIT_E = 340;         // inside pairs: 1|2, 8|7 and 3|4, 6|5
+const TOP = 0, BOT = 260;                   // barn's north and south walls
+const WEST = 0, EAST = 600;                 // barn's west and east ends
+const N_EDGE = -192, S_EDGE = 625;          // outer edges of the north and south rows
+const FENCE_X = 240;                        // between pairs: 2|3 (permanent, in the photo), 7|6 (electric)
+const SPLIT_W = 116, SPLIT_E = 392;         // inside pairs: 1|2, 8|7 and 3|4, 6|5
 const SQUARE_Y = BOT + (SPLIT_E - FENCE_X); // outer edge of Paddock 6, the small square by the barn
-const SX = 340;                             // west wall of the stall block
+const SX = 430;                             // west wall of the stall block
 const OUTER_W = 72, INNER_W = 100;          // S1/S4 (outer) are narrower than S2/S3 (inner)
 const PX = SX + OUTER_W;                    // porches start east of S1 / S4
-const BUMP = { x1: SX + INNER_W, x2: 585, y1: 262, y2: 398 };   // grooming, wash, feed, office
-const AISLE = { y1: 318, y2: 342 };         // gap between S2 and S3, main barn -> bump-out
+const BUMP = { x1: SX + INNER_W, x2: 675, y1: 62, y2: 198 };   // grooming, wash, feed, office
+const AISLE = { y1: 118, y2: 142 };         // gap between S2 and S3, main barn -> bump-out
+const ARENA = { x1: -311, x2: -43, y1: 20, y2: 553 };          // outdoor arena, off the barn's west end
+const PEN = { cx: ARENA.x1 + 52, cy: ARENA.y1 + 52, r: 40 };    // round pen, the arena's north-west corner
+const NE_CUT = [[424, N_EDGE], [EAST, -96]];                     // the north row's cut-off north-east corner
 
-const NORTH = [[WEST, 10], [402, 10], [EAST, 104], [EAST, TOP], [WEST, TOP]];
-const SOUTH = [[WEST, BOT], [EAST, BOT], [EAST, 670], [WEST, 670]];   // square corners
+const NORTH = [[WEST, N_EDGE], ...NE_CUT, [EAST, TOP], [WEST, TOP]];
+const SOUTH = [[WEST, BOT], [EAST, BOT], [EAST, S_EDGE], [WEST, S_EDGE]];
 const BARN = [
   [WEST, TOP], [EAST, TOP], [EAST, BUMP.y1], [BUMP.x2, BUMP.y1], [BUMP.x2, BUMP.y2],
   [EAST, BUMP.y2], [EAST, BOT], [WEST, BOT],
@@ -51,16 +61,16 @@ const BARN = [
 
 // Tap areas for each paddock, following the fences below. 1|2 jogs near the
 // barn wall; 5 is the L wrapped around 6.
-const JOG = [[SPLIT_W + 13, 10], [SPLIT_W + 13, TOP - 34], [SPLIT_W - 2, TOP]];
+const JOG = [[SPLIT_W + 13, N_EDGE], [SPLIT_W + 13, TOP - 34], [SPLIT_W - 2, TOP]];
 const PADDOCKS = {
-  "paddock-1": [[WEST, 10], ...JOG, [WEST, TOP]],
-  "paddock-2": [...JOG, [FENCE_X, TOP], [FENCE_X, 10]],
-  "paddock-3": [[FENCE_X, 10], [SPLIT_E, 10], [SPLIT_E, TOP], [FENCE_X, TOP]],
-  "paddock-4": [[SPLIT_E, 10], [402, 10], [EAST, 104], [EAST, TOP], [SPLIT_E, TOP]],
-  "paddock-5": [[SPLIT_E, BOT], [EAST, BOT], [EAST, 670], [FENCE_X, 670], [FENCE_X, SQUARE_Y], [SPLIT_E, SQUARE_Y]],
+  "paddock-1": [[WEST, N_EDGE], ...JOG, [WEST, TOP]],
+  "paddock-2": [...JOG, [FENCE_X, TOP], [FENCE_X, N_EDGE]],
+  "paddock-3": [[FENCE_X, N_EDGE], [SPLIT_E, N_EDGE], [SPLIT_E, TOP], [FENCE_X, TOP]],
+  "paddock-4": [[SPLIT_E, N_EDGE], ...NE_CUT, [EAST, TOP], [SPLIT_E, TOP]],
+  "paddock-5": [[SPLIT_E, BOT], [EAST, BOT], [EAST, S_EDGE], [FENCE_X, S_EDGE], [FENCE_X, SQUARE_Y], [SPLIT_E, SQUARE_Y]],
   "paddock-6": [[FENCE_X, BOT], [SPLIT_E, BOT], [SPLIT_E, SQUARE_Y], [FENCE_X, SQUARE_Y]],
-  "paddock-7": [[SPLIT_W, BOT], [FENCE_X, BOT], [FENCE_X, 670], [SPLIT_W, 670]],
-  "paddock-8": [[WEST, BOT], [SPLIT_W, BOT], [SPLIT_W, 670], [WEST, 670]],
+  "paddock-7": [[SPLIT_W, BOT], [FENCE_X, BOT], [FENCE_X, S_EDGE], [SPLIT_W, S_EDGE]],
+  "paddock-8": [[WEST, BOT], [SPLIT_W, BOT], [SPLIT_W, S_EDGE], [WEST, S_EDGE]],
 };
 const LIGHT = "#dfe6cf", DARK = "#e7ead3";   // neighbours alternate so each paddock reads on its own
 const PADDOCK_FILL = {
@@ -68,24 +78,24 @@ const PADDOCK_FILL = {
   "paddock-5": LIGHT, "paddock-6": DARK, "paddock-7": LIGHT, "paddock-8": DARK,
 };
 const TARGET_FILL = "#f3e7b8";
-// Where each paddock's number sits; its horses stack below it.
+// Where each paddock's number sits (barn frame); its horses stack below it.
 const PADDOCK_LABEL = {
-  "paddock-1": { n: 1, x: (WEST + SPLIT_W) / 2, y: 44 },
-  "paddock-2": { n: 2, x: (SPLIT_W + 13 + FENCE_X) / 2, y: 44 },
-  "paddock-3": { n: 3, x: (FENCE_X + SPLIT_E) / 2, y: 44 },
-  "paddock-4": { n: 4, x: (SPLIT_E + EAST) / 2 - 8, y: 70 },
-  "paddock-5": { n: 5, x: (SPLIT_E + EAST) / 2, y: BOT + 38 },   // the L's east arm
-  "paddock-6": { n: 6, x: (FENCE_X + SPLIT_E) / 2, y: BOT + 30, tight: true },
-  "paddock-7": { n: 7, x: (SPLIT_W + FENCE_X) / 2, y: BOT + 38 },
-  "paddock-8": { n: 8, x: (WEST + SPLIT_W) / 2, y: BOT + 38 },
+  "paddock-1": { n: 1, at: [(WEST + SPLIT_W) / 2, -150] },
+  "paddock-2": { n: 2, at: [(SPLIT_W + 13 + FENCE_X) / 2, -150] },
+  "paddock-3": { n: 3, at: [(FENCE_X + SPLIT_E) / 2, -150] },
+  "paddock-4": { n: 4, at: [(SPLIT_E + EAST) / 2 - 20, -120] },
+  "paddock-5": { n: 5, at: [(SPLIT_E + EAST) / 2, 400] },     // the L's east arm
+  "paddock-6": { n: 6, at: [(FENCE_X + SPLIT_E) / 2, BOT + 30] },
+  "paddock-7": { n: 7, at: [(SPLIT_W + FENCE_X) / 2, 360] },
+  "paddock-8": { n: 8, at: [(WEST + SPLIT_W) / 2, 360] },
 };
 // Fence lines inside the paddock rows; everything but 2|3 is electric.
 const FENCES = [
-  { pts: [[FENCE_X, 14], [FENCE_X, TOP - 4]] },
-  { pts: [[SPLIT_W - 2, TOP - 4], [SPLIT_W + 13, TOP - 34], [SPLIT_W + 13, 14]], electric: true },
-  { pts: [[SPLIT_E, 14], [SPLIT_E, TOP - 4]], electric: true },
-  { pts: [[FENCE_X, BOT + 4], [FENCE_X, 666]], electric: true },
-  { pts: [[SPLIT_W, BOT + 4], [SPLIT_W, 666]], electric: true },
+  { pts: [[FENCE_X, N_EDGE + 4], [FENCE_X, TOP - 4]] },
+  { pts: [[SPLIT_W - 2, TOP - 4], [SPLIT_W + 13, TOP - 34], [SPLIT_W + 13, N_EDGE + 4]], electric: true },
+  { pts: [[SPLIT_E, N_EDGE + 4], [SPLIT_E, TOP - 4]], electric: true },
+  { pts: [[FENCE_X, BOT + 4], [FENCE_X, S_EDGE - 4]], electric: true },
+  { pts: [[SPLIT_W, BOT + 4], [SPLIT_W, S_EDGE - 4]], electric: true },
   { pts: [[FENCE_X, SQUARE_Y], [SPLIT_E, SQUARE_Y], [SPLIT_E, BOT + 4]], electric: true },
 ];
 
@@ -113,6 +123,16 @@ const DOORS = [
   [FENCE_X + 15, TOP, SX - 15, TOP],                     // aisle -> Paddock 3
   [FENCE_X + 15, BOT, SX - 15, BOT],                     // aisle -> Paddock 6
 ];
+
+// The view box: everything after the turn, plus a margin and room for the compass.
+const ARENA_PTS = [[ARENA.x1, ARENA.y1], [ARENA.x2, ARENA.y1], [ARENA.x2, ARENA.y2], [ARENA.x1, ARENA.y2]];
+const ALL = [...NORTH, ...SOUTH, ...ARENA_PTS, [BUMP.x2, BUMP.y1], [BUMP.x2, BUMP.y2]].map(turn);
+const VIEW = (() => {
+  const xs = ALL.map((p) => p[0]), ys = ALL.map((p) => p[1]);
+  const x = Math.min(...xs) - 20, y = Math.min(...ys) - 20;
+  return { x, y, w: Math.max(...xs) + 20 - x, h: Math.max(...ys) + 20 - y };
+})();
+const LINE = 34;                             // line height for stacked horse names
 
 function HorseTag({ h, x, y, anchor = "middle", selected, onPick, small }) {
   const pick = (e) => { e.stopPropagation(); onPick(h); };
@@ -142,73 +162,109 @@ export default function PaddockMap({
   const place = (id) => { if (!readOnly && isTarget(id)) onPlace(id); };
   if (readOnly) onPick = noop;
 
+  // Upright names for one spot, centred on a barn-frame point.
+  const names = (id, at, first = 36) => {
+    const [x, y] = turn(at);
+    const here = horsesAt(id);
+    return (
+      <>
+        {here.map((h, i) => (
+          <HorseTag key={h} h={h} small x={x} y={y + first + i * LINE} selected={selected === h} onPick={onPick} />
+        ))}
+        <HayTag text={hayAt(id)} x={x} y={y + first + here.length * LINE} />
+      </>
+    );
+  };
+
   return (
     <figure className="pm-wrap">
-      <svg viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}`} className={"pm-svg" + (readOnly ? " readonly" : "")} role="img"
-        aria-label="Map: barn in the middle, Paddocks 1 to 4 to the north, 8 to 5 to the south, stalls and porches at the east end">
-        {/* paddocks */}
-        {Object.entries(PADDOCKS).map(([id, poly]) => (
-          <polygon key={id} points={pts(poly)} fill={PADDOCK_FILL[id]}
-            className={"pm-pad" + (isTarget(id) ? " target" : "")} onClick={() => place(id)} />
-        ))}
-        <polygon points={pts(NORTH)} className="pm-outline" />
-        <polygon points={pts(SOUTH)} className="pm-outline" />
-        {FENCES.map((f, i) => (
-          <polyline key={i} points={pts(f.pts)} className={"pm-fence" + (f.electric ? " electric" : "")} />
-        ))}
+      <svg viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}`} className={"pm-svg pm-real" + (readOnly ? " readonly" : "")} role="img"
+        aria-label="Map: the barn at its real slant, Paddocks 1 to 4 on its north side, 8 to 5 on its south side, stalls and porches at the east end, outdoor arena off the west end">
+        <g transform={`rotate(${ANG})`}>
+          {/* outdoor arena + round pen, off the barn's west end */}
+          <rect x={ARENA.x1} y={ARENA.y1} width={ARENA.x2 - ARENA.x1} height={ARENA.y2 - ARENA.y1}
+            className={"tm-arena" + (isTarget("zone-Outdoor Arena") ? " target" : "")}
+            onClick={() => place("zone-Outdoor Arena")} />
+          <circle {...PEN} className={"tm-pen" + (isTarget("zone-Round Pen") ? " target" : "")}
+            onClick={() => place("zone-Round Pen")} />
 
-        {/* barn */}
-        <polygon points={pts(BARN)} className="pm-barn" />
-        <text x={(WEST + SX) / 2} y={(TOP + BOT) / 2 - 4} className="pm-barn-label">BARN</text>
-        <text x={(WEST + SX) / 2} y={(TOP + BOT) / 2 + 24} className="pm-aisle-label">aisle</text>
-        {/* the east bump-out: grooming & wash bays, feed room, office */}
-        <text x={(BUMP.x1 + BUMP.x2) / 2} y={BUMP.y1 + 34} className="pm-room-label">
-          {["Grooming", "& wash", "Feed room", "Office"].map((t, i) => (
-            <tspan key={t} x={(BUMP.x1 + BUMP.x2) / 2} dy={i ? 20 : 0}>{t}</tspan>
+          {/* paddocks */}
+          {Object.entries(PADDOCKS).map(([id, poly]) => (
+            <polygon key={id} points={pts(poly)} fill={PADDOCK_FILL[id]}
+              className={"pm-pad" + (isTarget(id) ? " target" : "")} onClick={() => place(id)} />
           ))}
-        </text>
+          <polygon points={pts(NORTH)} className="pm-outline" />
+          <polygon points={pts(SOUTH)} className="pm-outline" />
+          {FENCES.map((f, i) => (
+            <polyline key={i} points={pts(f.pts)} className={"pm-fence" + (f.electric ? " electric" : "")} />
+          ))}
 
-        {/* stalls + porches */}
-        {ROOMS.map((r) => (
-          <g key={r.id} onClick={() => place(r.id)}>
-            <rect x={r.x} y={r.y} width={r.w} height={r.h}
-              className={(r.porch ? "pm-porch" : "pm-stall") + (isTarget(r.id) ? " target" : "")} />
-            <text x={r.x + r.w / 2} y={r.y + 20} className="pm-small-label">{r.label}</text>
-            {horsesAt(r.id).map((h, i) => (
-              <HorseTag key={h} h={h} small x={r.x + r.w / 2} y={r.y + 42 + i * 19}
-                selected={selected === h} onPick={onPick} />
+          {/* barn */}
+          <polygon points={pts(BARN)} className="pm-barn" />
+          <text x={(WEST + SX) / 2} y={(TOP + BOT) / 2 - 4} className="pm-barn-label">BARN</text>
+          <text x={(WEST + SX) / 2} y={(TOP + BOT) / 2 + 28} className="pm-aisle-label">aisle</text>
+          <text x={(BUMP.x1 + BUMP.x2) / 2} y={BUMP.y1 + 32} className="pm-room-label">
+            {["Grooming", "& wash", "Feed room", "Office"].map((t, i) => (
+              <tspan key={t} x={(BUMP.x1 + BUMP.x2) / 2} dy={i ? 22 : 0}>{t}</tspan>
             ))}
-            <HayTag text={hayAt(r.id)} x={r.x + r.w / 2} y={r.y + 42 + horsesAt(r.id).length * 19} />
-          </g>
-        ))}
+          </text>
 
-        {DOORS.map(([x1, y1, x2, y2], i) => (
-          <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} className="pm-door" />
-        ))}
+          {/* stalls + porches */}
+          {ROOMS.map((r) => (
+            <g key={r.id} onClick={() => place(r.id)}>
+              <rect x={r.x} y={r.y} width={r.w} height={r.h}
+                className={(r.porch ? "pm-porch" : "pm-stall") + (isTarget(r.id) ? " target" : "")} />
+              <text x={r.x + r.w / 2} y={r.y + r.h / 2 + 6} className="pm-small-label">{r.label}</text>
+            </g>
+          ))}
+          {DOORS.map(([x1, y1, x2, y2], i) => (
+            <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} className="pm-door" />
+          ))}
+        </g>
 
-        {/* paddock numbers + who's in them; the halo keeps names clear of the fences */}
-        {Object.entries(PADDOCK_LABEL).map(([id, p]) => (
-          <g key={id} onClick={() => place(id)} className="pm-haloed"
-            style={{ "--halo": isTarget(id) ? TARGET_FILL : PADDOCK_FILL[id] }}>
-            <text x={p.x} y={p.y} textAnchor="middle" className="pm-pad-name">{p.n}</text>
-            {horsesAt(id).map((h, i) => (
-              <HorseTag key={h} h={h} small x={p.x} y={p.y + (p.tight ? 22 : 28) + i * (p.tight ? 19 : 22)}
-                selected={selected === h} onPick={onPick} />
-            ))}
-            <HayTag text={hayAt(id)} x={p.x}
-              y={p.y + (p.tight ? 22 : 28) + horsesAt(id).length * (p.tight ? 19 : 22) + 2} />
-          </g>
-        ))}
+        {/* names, upright; the halo keeps them clear of walls and fences */}
+        <g className="pm-haloed" style={{ "--halo": "#f7f1e4" }}>
+          {ROOMS.map((r) => (
+            <g key={r.id} onClick={() => place(r.id)}>{names(r.id, [r.x + r.w / 2, r.y + r.h / 2], 10)}</g>
+          ))}
+        </g>
+        {Object.entries(PADDOCK_LABEL).map(([id, p]) => {
+          const [x, y] = turn(p.at);
+          return (
+            <g key={id} onClick={() => place(id)} className="pm-haloed"
+              style={{ "--halo": isTarget(id) ? TARGET_FILL : PADDOCK_FILL[id] }}>
+              <text x={x} y={y} textAnchor="middle" className="pm-pad-name">{p.n}</text>
+              {names(id, p.at)}
+            </g>
+          );
+        })}
+        <g className="pm-haloed" style={{ "--halo": "#ecdcbd" }} onClick={() => place("zone-Outdoor Arena")}>
+          {(() => {
+            const [x, y] = turn([(ARENA.x1 + ARENA.x2) / 2, ARENA.y1 + 200]);
+            return <>
+              <text x={x} y={y} textAnchor="middle" className="tm-pasture-label">Outdoor</text>
+              <text x={x} y={y + 24} textAnchor="middle" className="tm-pasture-sub">Arena</text>
+            </>;
+          })()}
+          {names("zone-Outdoor Arena", [(ARENA.x1 + ARENA.x2) / 2, ARENA.y1 + 200], 56)}
+        </g>
+        <g className="pm-haloed" style={{ "--halo": "#e3cfa6" }} onClick={() => place("zone-Round Pen")}>
+          {(() => {
+            const [x, y] = turn([PEN.cx, PEN.cy]);
+            return <text x={x} y={y + 6} textAnchor="middle" className="tm-pen-label">Round pen</text>;
+          })()}
+          {names("zone-Round Pen", [PEN.cx, PEN.cy], 36)}
+        </g>
 
-        {/* compass */}
-        <g className="pm-compass" transform="translate(560, 50)">
+        {/* compass: true north */}
+        <g className="pm-compass" transform={`translate(${VIEW.x + VIEW.w - 50}, ${VIEW.y + 60})`}>
           <path d="M0,-28 L10,4 L0,-4 L-10,4 Z" />
           <text x="0" y="28">N</text>
         </g>
       </svg>
       <figcaption className="pm-cap">
-        {caption || <>Barn plan, north up. Light gaps in the walls are doorways; dotted gold lines are electric fence. {selected
-          ? <>Tap a paddock, stall or porch to move <strong>{selected}</strong>.</>
+        {caption || <>Barn plan at its real angle, north up. Light gaps in the walls are doorways; dotted gold lines are electric fence. {selected
+          ? <>Tap a paddock, stall, porch or the arena to move <strong>{selected}</strong>.</>
           : "Tap a horse's name to move them."}</>}
       </figcaption>
     </figure>
