@@ -75,10 +75,12 @@ export function blanketsFor(horse, blankets) {
 
 // Meghann's barn rule (Nov 25, 2026), by tonight's feels-like low. Checked
 // coldest first. `match` finds the horse's own blanket by name in ClickUp.
+// DeNozzo's is named "Power Turnout Extra 300g" (Silver/Navy, no "Silver" in the name).
+const WARM = /silver|power turnout extra/i;
 export const TIERS = [
-  { below: 0, match: /silver/i, label: "Warm blanket (Silver Bucas) + neck piece", neck: true,
+  { below: 0, match: WARM, label: "Warm blanket (Silver Bucas) + neck piece", neck: true,
     note: "Below 0°F: for sure the warm blanket and neck piece." },
-  { below: 20, match: /silver/i, label: "Silver Bucas", neck: false, maybe: true,
+  { below: 20, match: WARM, label: "Silver Bucas", neck: false, maybe: true,
     note: "Below 20°F: probably the Silver Bucas. Ask Meghann if unsure." },
   { below: 40, match: /atlantic/i, label: "Atlantic 200g", neck: false,
     note: "Below 40°F: the 200g Atlantic." },
