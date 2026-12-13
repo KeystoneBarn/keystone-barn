@@ -188,7 +188,7 @@ function HorsePrep({ h }) {
         <span className="bk-count">{n ? `${n} changing` : "no changes"}</span>
       </header>
       <BucketList label="bucket" when="AM" groups={h.am} />
-      <BucketList label="bucket" when="PM" groups={h.pm} />
+      <BucketList label={h.pm.every((g) => g.kind === "med") ? "evening trip" : "bucket"} when="PM" groups={h.pm} />
     </article>
   );
 }

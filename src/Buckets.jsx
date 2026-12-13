@@ -186,7 +186,7 @@ function BucketCard({ bucket, liveImgByName, weights }) {
       {bucket.oralMeds.length > 0 && (
         <Meal
           label={bucket.oralMeds.some((i) => i.when === "PM") ? "Oral meds" : "Oral meds (in AM bucket)"}
-          items={bucket.oralMeds.map((i) => (i.when === "PM" ? { ...i, note: [i.note, "PM bucket"].filter(Boolean).join(" · ") } : i))}
+          items={bucket.oralMeds.map((i) => (i.when === "PM" ? { ...i, note: [i.note, "Evening trip"].filter(Boolean).join(" · ") } : i))}
           liveImgByName={liveImgByName}
         />
       )}
@@ -201,11 +201,11 @@ function PmSummary({ pmSummary }) {
     <div className="bk-card bk-pm-card">
       <header className="bk-head">
         <span className="bk-swatch" style={{ background: "#46535c" }} />
-        <h3 className="bk-name">PM round</h3>
+        <h3 className="bk-name">Evening trip</h3>
         <span className="bk-count">{pmSummary.length} horses</span>
       </header>
       <p className="prose" style={{ margin: "0 0 10px", fontSize: 13 }}>
-        Everyone else is AM only. These horses get a second bucket in the evening:
+        No evening feeding. Someone comes out in the evening only for these:
       </p>
       <ul className="bk-items">
         {pmSummary.map((row) =>
@@ -343,8 +343,8 @@ export default function Buckets() {
           Feed Buckets
         </h2>
         <p className="prose" style={{ margin: "8px 0 0" }}>
-          What goes in each horse's bucket. AM and PM are split out; oral meds (purple) go in the
-          AM bucket. Hay is free-choice at 2% of body weight for every horse — the metabolic
+          What goes in each horse's AM bucket, oral meds (purple) included. There's no evening
+          feeding: the Evening trip card lists the few meds someone comes out to give. Hay is free-choice at 2% of body weight for every horse — the metabolic
           badge is clinical context only, it never changes the hay. Herd totals for the mill
           run are at the bottom.
           {!live && " AM/PM amounts shown are the last known snapshot, not live."}

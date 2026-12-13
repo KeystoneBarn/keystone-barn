@@ -234,10 +234,12 @@ export function mergeLiveBuckets(staticBuckets, byHorse, live, activeTaskIds) {
 }
 
 // PM-only summary — horses that get a second (evening) feeding, for the barn's PM round.
+// The evening trip: any PM feed plus PM oral meds. There is no regular evening
+// feeding (Dec 2026); someone comes out specially when a med is due.
 export function computePmSummary(buckets) {
   return buckets
-    .filter((b) => b.pm.length > 0)
-    .map((b) => ({ horse: b.horse, items: b.pm }));
+    .map((b) => ({ horse: b.horse, items: [...b.pm, ...b.oralMeds.filter((i) => i.when === "PM")] }))
+    .filter((r) => r.items.length > 0);
 }
 
 // FALLBACK weights (2026-08-31 weigh-in). Live hay math uses each horse's most
