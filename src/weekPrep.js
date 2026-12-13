@@ -71,7 +71,9 @@ function linesFor(r) {
   if (when === "AM" || when === "PM") {
     const lines = [{ ...base, when }];
     const issues = [];
-    if (r.split) issues.push(`Notes describe an AM/PM split (AM ${fmtQty(r.split.AM)}, PM ${fmtQty(r.split.PM)}) but the AM/PM field says ${when}. Using the field; check the notes.`);
+    // A twice-daily med kept as one task per bucket repeats the full plan in
+    // each task's notes; that only needs a check when this bucket's share differs.
+    if (r.split && Math.abs(r.split[when] - r.qty) > 1e-9) issues.push(`Notes describe an AM/PM split (AM ${fmtQty(r.split.AM)}, PM ${fmtQty(r.split.PM)}) but the AM/PM field says ${when}. Using the field; check the notes.`);
     return { lines, issues };
   }
   if (r.split) {

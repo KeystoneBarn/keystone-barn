@@ -75,7 +75,15 @@ REPLACES = re.compile(r"\breplac(?:es|ing)\b", re.I)
 # "AM: 1 lb … PM: 1.5 lbs" style split written in a description. The amount must
 # follow AM/PM directly and carry a unit, so "PM feed dropped as of 10/10" is not one.
 UNIT_WORD = r"(?:lbs?|pounds?|scoops?|tablets?|tabs?|grams?|g|mL|ml|cc|cups?|oz)\b"
-SPLIT = {w: re.compile(rf"\b{w}\b(?:\s*bucket)?\s*[:=\-–]?\s*(\d+(?:\.\d+)?)\s*{UNIT_WORD}", re.I) for w in ("AM", "PM")}
+# Also the other way round, "10 tablets AM and 10 tablets PM", as Brain writes it.
+SPLIT = {
+    w: re.compile(
+        rf"\b{w}\b(?:\s*bucket)?\s*[:=\-–]?\s*(\d+(?:\.\d+)?)\s*{UNIT_WORD}"
+        rf"|(\d+(?:\.\d+)?)\s*{UNIT_WORD}\s*(?:in\s+(?:the\s+)?)?\b{w}\b",
+        re.I,
+    )
+    for w in ("AM", "PM")
+}
 # 💊Treatment records that are never in a feed bucket even if AM/PM got set
 NOT_BUCKET = re.compile(r"\b(series|inject\w*|IM|IV|topical|appointment|shockwave)\b", re.I)
 
@@ -84,6 +92,23 @@ def _horse_name(task):
     """Animal dropdown values carry a trailing species emoji, e.g. 'Mickey🐴'."""
     raw = _dropdown_name(task, F_ANIMAL) or ""
     return raw.rstrip("🐴🐶🐱🐐").strip() or None
+
+
+def _product_name(task):
+    """The Product dropdown, or for "Other" (e.g. Methocarbamol) the
+    Test/Product text, else the name between "Horse:" and the first number."""
+    product = _dropdown_name(task, F_PRODUCT)
+    if product and product.lower() != "other":
+        return product
+    text = (_raw_value(task, F_TEST_PRODUCT) or "").strip()
+    if text:
+        return text
+    m = re.match(r"\s*[^:]+:\s*([^\d(]+?)\s*(?:\d|\(|$)", task.get("name") or "")
+    return (m.group(1).strip() if m else None) or product
+
+
+def _barn_today():
+    return (datetime.now(timezone.utc) + BARN_UTC_OFFSET).strftime("%Y-%m-%d")
 
 
 def _amount_label(qty, unit):
@@ -119,7 +144,7 @@ def _to_line(task):
     if _dropdown_name(task, F_NOTE_TYPE) != FEED_NOTE_TYPE:
         return None
     horse = _horse_name(task)
-    product = _dropdown_name(task, F_PRODUCT)
+    product = _product_name(task)
     ampm = _dropdown_name(task, F_AMPM)
     unit = _dropdown_name(task, F_UNIT)
     if not (horse and product and ampm):
@@ -168,36 +193,60 @@ def _qty(task):
 
 
 def _to_med(task, doses):
-    """An in-progress 💊Treatment task with AM/PM set -> one oral-med line."""
+    """An in-progress 💊Treatment given in the bucket -> its oral-med lines.
+
+    AM or PM set: one line. AM/PM blank (the dropdown has no "both"): a
+    twice-daily med whose notes give both doses ("10 tablets AM and 10 tablets
+    PM") becomes an AM line and a PM line; otherwise it still shows, flagged,
+    rather than silently dropping out of the bucket. A course past its due
+    date is left off even if nobody has closed the task yet.
+    """
     if _dropdown_name(task, F_NOTE_TYPE) != MED_NOTE_TYPE:
-        return None
+        return []
     horse = _horse_name(task)
-    product = _dropdown_name(task, F_PRODUCT)
+    product = _product_name(task)
     ampm = _dropdown_name(task, F_AMPM)
-    if not (horse and product and ampm):
-        return None
     qty = _qty(task)
     unit = _dropdown_name(task, F_UNIT)
+    if not (horse and product):
+        return []
+    if not ampm and (qty is None or NOT_BUCKET.search(task.get("name") or "")):
+        return []
     start, end = _day(task.get("start_date")), _day(task.get("due_date"))
-    med = {
-        "horse": horse,
-        "when": ampm.upper(),
-        "product": product,
-        "qty": qty,
-        "unit": unit,
-        "amount": _amount_label(qty, unit),
-        "task_id": task.get("id"),
-        "url": task.get("url"),
-        "course": {"start": start, "end": end} if end else None,
-        "doses_given": None,
-        "last_dose": None,
-    }
+    if end and end < _barn_today():
+        return []
+
+    def line(when, q):
+        return {
+            "horse": horse,
+            "when": when,
+            "product": product,
+            "qty": q,
+            "unit": unit,
+            "amount": _amount_label(q, unit),
+            "task_id": task.get("id"),
+            "url": task.get("url"),
+            "course": {"start": start, "end": end} if end else None,
+            "doses_given": None,
+            "last_dose": None,
+        }
+
+    if ampm:
+        meds = [line(ampm.upper(), qty)]
+    else:
+        markdown = task.get("markdown_description") or task.get("description") or ""
+        split = _split(_clean_md(markdown))
+        if split and qty is not None and abs(split["AM"] + split["PM"] - qty) < 1e-9:
+            meds = [line("AM", split["AM"]), line("PM", split["PM"])]
+        else:
+            meds = [line(None, qty)]
     given = doses.get(task.get("id")) or []
     if given:
         last = given[-1]
-        med["doses_given"] = len(given)
-        med["last_dose"] = {"date": last["date"], "amount": last["amount"]}
-    return med
+        for med in meds:
+            med["doses_given"] = len(given)
+            med["last_dose"] = {"date": last["date"], "amount": last["amount"]}
+    return meds
 
 
 def _status(task):
@@ -230,7 +279,7 @@ def _split(text):
     for w, rx in SPLIT.items():
         m = rx.search(text or "")
         if m:
-            found[w] = float(m.group(1))
+            found[w] = float(m.group(1) or m.group(2))
     return found if len(found) == 2 else None
 
 
@@ -241,11 +290,11 @@ def _to_record(task):
         return None
     ampm = _dropdown_name(task, F_AMPM)
     name = task.get("name") or ""
-    if note == MED_NOTE_TYPE and (not ampm or NOT_BUCKET.search(name)):
+    if note == MED_NOTE_TYPE and (NOT_BUCKET.search(name) or (not ampm and _qty(task) is None)):
         return None
     markdown = task.get("markdown_description") or task.get("description") or ""
     notes = _clean_md(markdown)
-    product = _dropdown_name(task, F_PRODUCT)
+    product = _product_name(task)
     return {
         "id": task.get("id"),
         "name": name,
@@ -399,10 +448,13 @@ class _FeedCache:
                 doses = {}
             by_horse = {}
             for t in tasks:
-                med = _to_med(t, doses)
-                if med:
-                    bucket = by_horse.setdefault(med.pop("horse"), {"am": [], "pm": [], "meds": []})
-                    bucket["meds"].append(med)
+                meds = _to_med(t, doses)
+                if meds:
+                    for med in meds:
+                        bucket = by_horse.setdefault(med.pop("horse"), {"am": [], "pm": [], "meds": []})
+                        bucket["meds"].append(med)
+                    continue
+                if _dropdown_name(t, F_NOTE_TYPE) == MED_NOTE_TYPE:
                     continue
                 line = _to_line(t)
                 if not line:

@@ -128,7 +128,8 @@ function ItemRow({ item, liveImgByName }) {
   // Products new to ClickUp (e.g. Platinum Performance DJ) have no BUCKET_PRODUCTS
   // entry; their live name matches the Product Cabinet name, so look that up too.
   const img = p?.img || liveImgByName[p?.full] || liveImgByName[item.product];
-  const tc = TYPE_COLOR[p?.type] || "#46535c";
+  const type = p?.type || item.type;
+  const tc = TYPE_COLOR[type] || "#46535c";
   return (
     <li className="bk-item" style={{ "--tc": tc }}>
       {img && (
@@ -139,7 +140,7 @@ function ItemRow({ item, liveImgByName }) {
       <span className="bk-info">
         <span className="bk-product">{p?.full || item.product}</span>
         <span className="bk-type-inline" style={{ color: tc }}>
-          {item.note || TYPE_LABEL[p?.type] || ""}
+          {item.note || TYPE_LABEL[type] || ""}
         </span>
       </span>
       <span className="bk-amount-right">{item.amount}</span>

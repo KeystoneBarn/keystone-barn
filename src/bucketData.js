@@ -17,6 +17,7 @@ export const BUCKET_PRODUCTS = {
   "Digestive Blend": { full: "Empower Digestive Balance", img: IMG["Nutrena Empower Digestive Balance"], type: "feed" },
   "Digestive Balance": { full: "Nutrena Empower Digestive Balance", img: IMG["Nutrena Empower Digestive Balance"], type: "feed" },
   "Platinum Performance GI": { full: "Platinum Performance GI", type: "supplement" },
+  "Platinum Performance DJ": { full: "Platinum Performance DJ", type: "supplement" },
   "SimpliFly": { full: "SimpliFly Feed-Thru Fly Control", img: IMG["SimpliFly Feed-Thru Fly Control"], type: "supplement" },
   "Vitamin E Elevate": { full: "Platinum Performance Vitamin E", img: IMG["Platinum Performance Vitamin E Powder"], type: "supplement" },
   "Special Care": { full: "SafeChoice Special Care", img: IMG["Nutrena SafeChoice Special Care"], type: "feed" },
@@ -193,7 +194,9 @@ function liveMed(m, staticMeds) {
     amount: m.amount || prior?.amount || "",
     qty: m.qty,
     unit: m.unit,
-    note: prior?.note || null,
+    // AM/PM left blank in ClickUp: still in the bucket, but say so.
+    note: m.when ? prior?.note || null : "AM or PM not set in ClickUp",
+    type: "med",
     when: m.when,
     course: m.course,
     taskId: m.task_id,
