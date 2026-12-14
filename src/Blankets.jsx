@@ -88,20 +88,14 @@ function feelsText(weather) {
   return `Picking for ${Math.round(t)}°F (${why.join(", ")})`;
 }
 
-const WHY = { clipped: "clipped", delicate: "watch in the cold" };
-
-function pickText(r, tier) {
-  // Names say "with neck piece"; the neck only goes on below 0°F.
-  if (r.item) return r.item.name.replace(/\s*with neck piece/i, "") + (tier.neck ? " + neck piece" : "");
-  return tier.label;
-}
+const WHY = { clipped: "clipped", delicate: "watch in the cold", watch: "check on her in the cold" };
 
 export function BlanketAlert({ onOpen }) {
   const { blankets } = useTack();
   const weather = useWeather();
   const horses = useHorses();
   if (!horses) return null;
-  const { t, tier, blanket, check } = lineup(horses, blankets, weather);
+  const { t, blanket, check } = lineup(horses, blankets, weather);
   if (t == null && blanket.length) {
     return (
       <button className="bl-alert" onClick={onOpen}>
@@ -114,20 +108,23 @@ export function BlanketAlert({ onOpen }) {
       </button>
     );
   }
-  if (!tier || !blanket.length) return null;
+  const on = blanket.filter((r) => r.on);
+  if (!on.length && !check.length) return null;
   return (
     <button className="bl-alert" onClick={onOpen}>
       <span className="bl-alert-icon" aria-hidden="true">🧥</span>
       <span className="bl-alert-body">
-        <strong>Blanket tonight: {tier.label}{tier.maybe ? " (probably)" : ""}</strong>
+        <strong>{on.length ? `Blanket tonight: ${on.length} horse${on.length > 1 ? "s" : ""}` : "Check on the Fjords tonight"}</strong>
         <span className="bl-alert-sub">{[tonightText(weather), feelsText(weather)].filter(Boolean).join(" · ")}</span>
-        <span className="bl-alert-horses">
-          {blanket.map((r) => (
-            <span key={r.horse} className="bl-chip">
-              <Dot horse={r.horse} />{r.horse} <em>{r.size}</em>
-            </span>
-          ))}
-        </span>
+        {on.length > 0 && (
+          <span className="bl-alert-horses">
+            {on.map((r) => (
+              <span key={r.horse} className="bl-chip">
+                <Dot horse={r.horse} />{r.horse} <em>{r.label}{r.maybe ? " (if needed)" : ""}</em>
+              </span>
+            ))}
+          </span>
+        )}
         {check.length > 0 && (
           <span className="bl-alert-sub">Check on: {check.map((c) => c.horse).join(", ")}</span>
         )}
@@ -141,7 +138,8 @@ export default function Blankets() {
   const { blankets, live } = useTack();
   const weather = useWeather();
   const horses = useHorses();
-  const { t, tier, blanket, check, manual } = lineup(horses, blankets, weather);
+  const { t, blanket, check, manual } = lineup(horses, blankets, weather);
+  const onCount = blanket.filter((r) => r.on).length;
   const listed = new Set([...blanket, ...check].map((r) => r.horse).concat(manual));
   const owners = [...new Set((blankets || []).flatMap((b) => b.horses || []))].sort();
   const natural = Object.keys(horses || HORSE_COLOR).filter((h) => !listed.has(h)).sort();
@@ -164,11 +162,11 @@ export default function Blankets() {
           {feelsText(weather) && <div className="bl-s">{feelsText(weather)}</div>}
         </div>
         {t != null && horses && (
-          <div className="bl-count">{tier ? `${blanket.length} to blanket` : "No blankets tonight"}</div>
+          <div className="bl-count">{onCount ? `${onCount} to blanket` : "No blankets tonight"}</div>
         )}
       </section>
 
-      {tier && <p className="bl-tier">{tier.note}</p>}
+      {t != null && <p className="bl-tier">Each horse's pick comes from the Blanketing guideline in their profile.</p>}
 
       {!horses && <p className="hx-empty">Horse profiles load from ClickUp; they aren't available right now.</p>}
       {!live && <p className="hx-empty">Blankets load from ClickUp; they aren't available right now.</p>}
@@ -176,23 +174,23 @@ export default function Blankets() {
       {blanket.length > 0 && (
         <ul className="bl-lineup">
           {blanket.map((r) => (
-            <li key={r.horse} className="bl-row" data-on={tier ? "1" : "0"}>
+            <li key={r.horse} className="bl-row" data-on={r.on ? "1" : "0"}>
               <span className="bl-horse"><Dot horse={r.horse} />{r.horse}</span>
               <span className="bl-big">{r.size || "—"}</span>
               <span className="bl-pick">
-                {tier ? (
+                {r.on ? (
                   <>
-                    <strong>{r.item ? `${pickText(r, tier)}${tier.maybe ? " (probably)" : ""}` : "Blanket tonight"}</strong>
-                    {r.item ? (
+                    <strong>{r.label}{r.maybe ? " (if needed)" : ""}</strong>
+                    {r.item && (
                       <span className="bl-meta">{[weightLabel(r.item), r.item.waterproof ? "waterproof" : null].filter(Boolean).join(" · ")}</span>
-                    ) : (
-                      <span className="bl-meta">None of their own on file yet: use any {r.size ? `${r.size} ` : ""}blanket that fits and suits the weather (not an indoor quilt on its own)</span>
                     )}
+                    <span className="bl-meta">{r.text}</span>
+                    {r.extras.map((x) => <span key={x} className="bl-meta">{x}</span>)}
                   </>
-                ) : t == null ? (
+                ) : r.on == null ? (
                   <span className="bl-warn">Check manually: tonight's weather isn't posted</span>
                 ) : (
-                  <span className="bl-none">No blanket tonight: 40°F or warmer</span>
+                  <span className="bl-none">No blanket tonight: {r.warmest}°F or warmer</span>
                 )}
               </span>
             </li>
@@ -200,7 +198,7 @@ export default function Blankets() {
         </ul>
       )}
 
-      {tier && check.length > 0 && (
+      {check.length > 0 && (
         <div className="bl-check">
           <strong>Check on tonight:</strong>{" "}
           {check.map((c, i) => (

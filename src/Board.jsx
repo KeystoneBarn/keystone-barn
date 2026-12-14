@@ -202,7 +202,18 @@ export default function Board({ onBlankets }) {
   const [board] = useJSON("/api/board", BOARD_POLL_MS);
   const notes = notesData?.notes || [];
   const upcoming = board?.upcoming || [];
-  const watch = board?.watch || [];
+  // Running med courses fold into one short line under the alerts
+  // (Meghann, 2026-12-14: they were taking up the whole Watch List). One entry
+  // per horse + drug, so an AM task and a PM task show once.
+  const allWatch = board?.watch || [];
+  const watch = allWatch.filter((w) => w.alert !== "Course");
+  const courses = [];
+  for (const w of allWatch) {
+    if (w.alert !== "Course") continue;
+    const drug = (w.title.split(/\s+\d/)[0] || w.title).trim();
+    const until = (w.note || "").replace(/^through\s+/i, "");
+    if (!courses.some((c) => c.horse === w.horse && c.drug === drug)) courses.push({ id: w.id, horse: w.horse, drug, until });
+  }
   const { contacts } = useContacts();
 
   const days = useMemo(() => {
@@ -293,6 +304,14 @@ export default function Board({ onBlankets }) {
                 <span className="bb-alert" data-level={w.alert}>{w.alert}</span>
               </div>
             ))}
+            {courses.length > 0 && (
+              <p className="bb-courses">
+                <strong>💊 Meds running:</strong>{" "}
+                {courses.map((c, i) => (
+                  <span key={c.id}>{i ? " · " : ""}{c.horse} {c.drug}{c.until ? ` (to ${c.until})` : ""}</span>
+                ))}
+              </p>
+            )}
           </div>
 
           <div className="bb-paper bb-call" style={{ "--paper": "#d4ebf7", "--tilt": "-0.8deg" }}>

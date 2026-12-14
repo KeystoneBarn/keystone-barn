@@ -6,8 +6,10 @@
   range ("approximately 10°F to 46°F" in the description). Tonight's low comes
   from the 🌤️ Daily Wx Log (/api/board `weather`).
 
-  Who: each horse's profile "Blanketing guideline" (/api/horses). "Keep
-  blanketed" → on the list. A Fjord that's clipped, or that Meghann "keeps an
+  Who and what (Dec 2026 on): each horse's profile "Blanketing guideline"
+  (/api/horses) lists its own steps, "Below 25°F use the purple Equinavia
+  300g"; the coldest step that applies tonight is the pick, matched to the
+  horse's own blanket by name. Old-style "Keep blanketed" → the barn rule below. A Fjord that's clipped, or that Meghann "keeps an
   eye on" in the cold → the check list. Everyone else grows a coat, even if
   they own blankets (Qu, winter 2026).
 
@@ -92,15 +94,47 @@ export function tierFor(t) {
 }
 
 // Who's on the plan comes from each horse's profile ("Blanketing guideline"
-// line), not from who owns a blanket: Qu has blankets but is growing a coat.
+// line), not from who owns a blanket. Since Dec 2026 the guidelines carry
+// each horse's own steps ("Below 25°F use the purple Equinavia 300g"); the
+// old "Keep blanketed" wording still falls back to the barn-wide TIERS.
 const BLANKETED = /keep blanketed/i;
 const CLIPPED = /\bclipped (?:on|for|across|over)\b/i;
 const DELICATE = /keep an eye/i;
+const STEP = /\bbelow\s+(-?\d+)\s*°?\s*F\b/i;
+const MAIN = /\b(?:use|wear|consider)\b/i;
+const ACTION = /\b(?:use|wear|consider|add|layer)/i;
+const WATCH = /keep an eye|\bcheck\b/i;
+const MAYBE = /\b(?:consider|can|may)\b/i;
+
+// A blanket named in a step, matched to the horse's own by name.
+const NAMED = [
+  [/atlantic/i, /atlantic/i],
+  [/equinavia/i, /equinavia/i],
+  [/power turnout|silver/i, /power turnout|silver/i],
+  [/quilt/i, /quilt/i],
+];
+
+// "Below 40°F feels-like, use the navy Atlantic 200g; below 25°F use the
+// purple Equinavia 300g." -> one step per threshold.
+export function stepsOf(guideline) {
+  const out = [];
+  for (const raw of (guideline || "").split(/(?<=[.;])\s+/)) {
+    const m = STEP.exec(raw);
+    if (!m) continue;
+    const text = raw.trim().replace(/;$/, ".").replace(/^./, (c) => c.toUpperCase());
+    const kind = WATCH.test(text) ? "check" : ACTION.test(text) ? "blanket" : null;
+    if (kind) out.push({ below: Number(m[1]), text, kind, main: kind === "blanket" && MAIN.test(text), maybe: MAYBE.test(text) });
+  }
+  return out;
+}
 
 export function winterPlan(profile) {
   const g = profile?.["Blanketing guideline"] || "";
   if (!g.trim()) return "manual";          // no rule on file: don't guess from inventory
   if (BLANKETED.test(g)) return "blanket";
+  const steps = stepsOf(g);
+  if (steps.some((s) => s.kind === "blanket")) return "own";
+  if (steps.some((s) => s.kind === "check")) return "watch";
   if (/fjord/i.test(profile?.Breed || "") && (CLIPPED.test(g) || DELICATE.test(g))) {
     return CLIPPED.test(g) ? "clipped" : "delicate";
   }
@@ -112,37 +146,78 @@ const inches = (s) => {
   return m ? `${m[1]}"` : null;
 };
 
-// Tonight's lineup -> { t, tier, blanket: [...], check: [...] }
-//   blanket: { horse, size, item }  item = their own blanket for this tier, if on file
-//   check:   { horse, why }         clipped / delicate Fjords to look in on
-//   manual:  [horse]                no blanketing rule in their profile
+const shortName = (b) => b.name.replace(/^.*\|\s*/, "").replace(/^Bucas\s+/i, "").replace(/\s*with neck piece/i, "").replace(/\s*\(.*\)\s*$/, "");
+
+function ownPick(horse, h, own, t) {
+  const steps = stepsOf(h.profile["Blanketing guideline"]).filter((s) => s.kind === "blanket");
+  const warmest = Math.max(...steps.map((s) => s.below));
+  const on = t == null ? null : steps.filter((s) => t < s.below);
+  const g = h.profile["Blanketing guideline"];
+  const said = /(\d+)[- ]inch/i.exec(g);
+  const row = { horse, size: inches(h.profile["Blanket Size"]) || own[0]?.size || (said ? `${said[1]}"` : null), warmest };
+  if (on == null) return { ...row, on: null };
+  if (!on.length) return { ...row, on: false };
+  const mains = on.filter((s) => s.main).sort((a, b) => a.below - b.below);
+  const main = mains[0] || on.sort((a, b) => a.below - b.below)[0];
+  // The first blanket the step names ("silver Power Turnout ... or purple Equinavia").
+  const named = NAMED.map((n) => [n, main.text.search(n[0])]).filter(([, i]) => i >= 0).sort((a, b) => a[1] - b[1]).map(([n]) => n)[0];
+  const item = named ? own.find((b) => named[1].test(b.name)) || null : null;
+  // "with neck." is a must; "with neck for wind, rain or snow" stays in the text.
+  const neck = /with (?:its )?neck\b(?!\s+(?:for|as))/i.test(main.text) || on.some((s) => /^below -?\d+\s*°?F,?\s*add its neck\.?$/i.test(s.text));
+  return {
+    ...row, on: true, item, maybe: main.maybe,
+    label: item ? shortName(item) + (neck ? " + neck" : "")
+      : `Any fitting ${row.size ? row.size + " " : ""}${(/(\d+)\s*g\b/.exec(main.text) || [])[1] ? (/(\d+)\s*g\b/.exec(main.text))[1] + "g " : ""}blanket`,
+    text: main.text,
+    extras: on.filter((s) => s !== main && !mains.includes(s)).sort((a, b) => b.below - a.below).map((s) => s.text),
+  };
+}
+
+function tierPick(horse, h, own, t) {
+  const tier = tierFor(t);
+  const row = { horse, size: inches(h.profile["Blanket Size"]) || own[0]?.size || null, warmest: TIERS[TIERS.length - 1].below };
+  if (t == null) return { ...row, on: null };
+  if (!tier) return { ...row, on: false };
+  const item = own.find((b) => tier.match.test(b.name)) || null;
+  return {
+    ...row, on: true, item, maybe: !!tier.maybe,
+    label: item ? shortName(item) + (tier.neck ? " + neck" : "") : tier.label,
+    text: tier.note, extras: [],
+  };
+}
+
+// Tonight's lineup -> { t, blanket: [...], check: [...], manual: [...] }
+//   blanket: { horse, size, on, item, label, text, extras, maybe, warmest }
+//            on: true = blanket tonight, false = warm enough, null = no weather
+//   check:   { horse, why }  horses to look in on tonight
+//   manual:  [horse]         no blanketing rule in their profile
 export function lineup(horses, blankets, weather) {
   const t = feelsLike(weather);
-  const tier = tierFor(t);
   const blanket = [];
   const check = [];
   const manual = [];
   for (const [horse, h] of Object.entries(horses || {}).sort(([a], [b]) => a.localeCompare(b))) {
     const plan = winterPlan(h?.profile);
-    if (plan === "blanket") {
-      const own = blanketsFor(horse, blankets);
-      const item = tier ? own.find((b) => tier.match.test(b.name)) || null : null;
-      blanket.push({ horse, size: inches(h.profile["Blanket Size"]) || own[0]?.size || null, item });
-    } else if (plan === "manual") {
-      manual.push(horse);
-    } else if (plan !== "natural") {
-      check.push({ horse, why: plan });
-    }
+    const own = blanketsFor(horse, blankets);
+    if (plan === "own") blanket.push(ownPick(horse, h, own, t));
+    else if (plan === "blanket") blanket.push(tierPick(horse, h, own, t));
+    else if (plan === "manual") manual.push(horse);
+    else if (plan === "watch") {
+      const s = stepsOf(h.profile["Blanketing guideline"]).filter((x) => x.kind === "check");
+      if (t == null || s.some((x) => t < x.below)) check.push({ horse, why: "watch", text: s[0].text });
+    } else if (plan !== "natural") check.push({ horse, why: plan, legacy: true });
   }
-  return { t, tier, blanket, check, manual };
+  // Old-style clipped/delicate Fjords: only when someone's blanketed tonight.
+  const anyOn = blanket.some((r) => r.on);
+  return { t, blanket, check: check.filter((c) => !c.legacy || anyOn), manual };
 }
 
 // Staff-facing rules. Sources: Dr. Erin Wilson's notes in the Horse
 // Healthcare Wiki ("Blanketing & Seasonal Care") and the makers' ranges.
 export const GUIDELINES = [
   {
-    title: "Go by the feels-like low",
-    body: "Below 40°F: the 200g Atlantic. Below 20°F: probably the Silver Bucas. Below 0°F: for sure the warm blanket and neck piece. Blankets go on at evening feed.",
+    title: "Go by the feels-like low and the horse's own plan",
+    body: "Each horse's profile says which blanket goes on below which temperature; the lineup above follows it. Blankets go on in the evening.",
   },
   {
     title: "Wind and wet count as colder",
