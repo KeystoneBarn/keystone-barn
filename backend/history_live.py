@@ -1,0 +1,333 @@
+"""
+Barn History: one chronological feed of what happened at the barn.
+
+Why this exists
+---------------
+Staff wanted EquineM's "go back in time" and Barncat's Instagram-style
+timeline without ever opening ClickUp. Three lists already hold the history:
+
+* 📰 Barn Feed (CLICKUP_BARNFEED_LIST): posts filed from the Fjord Team group
+  text by the barn-feed-filer task on Meghann's Mac. Description shape:
+      <what happened>
+      ↳ Name: reply
+      2 photos · reactions: ❤️ 👍
+      by: Sydney, Meghann
+      source: fjord 349380,349395
+  Tag "check-horse" = the filer guessed the horse.
+* 🐴 Horse Health Log and 🏇 Training Log: the records Meghann and the site
+  already keep. Profiles and feed/hay setup records are not history and are
+  left out.
+
+Photos come only from Barn Feed posts. Attachment lists are only on the
+per-task endpoint, so they are looked up once per task and cached on the
+persistent disk (CLICKUP images are never hotlinked: their URLs expire). Posts
+from the last two days are re-checked, because the filer attaches photos a
+moment after it creates the task.
+
+No token, ClickUp down, or an unexpected shape: live=False and an empty feed.
+The History tab then says so instead of pretending nothing happened.
+"""
+import json
+import logging
+import os
+import re
+import threading
+import time
+
+from clickup_live import (
+    BASE, DATA_DIR, HTTP_TIMEOUT, IMAGE_CACHE_DIR, TOKEN,
+    _dropdown_name, _session,
+)
+from image_shrink import shrink_bytes
+
+log = logging.getLogger("history_live")
+
+BARNFEED_LIST_ID = os.environ.get("CLICKUP_BARNFEED_LIST", "1600910000001260")
+HEALTH_LIST_ID = os.environ.get("CLICKUP_HEALTH_LIST", "901715510360")
+TRAINING_LIST_ID = os.environ.get("CLICKUP_TRAINING_LIST", "901717915141")
+REFRESH_SECONDS = int(os.environ.get("CLICKUP_HISTORY_REFRESH_SECONDS", "600"))
+DAYS_BACK = int(os.environ.get("HISTORY_DAYS_BACK", "400"))
+PHOTO_BUDGET = int(os.environ.get("HISTORY_PHOTO_BUDGET", "40"))  # downloads per refresh
+RECHECK_MS = 2 * 86400 * 1000
+
+F_ANIMAL = "5d51bbad-2a7b-4179-94d8-b9440b8f4922"
+F_NOTE_TYPE = "c59fdd97-1dab-4492-a0b3-257d62442b36"
+
+INDEX_PATH = os.path.join(DATA_DIR, "history-photo-index.json")
+PHOTO_NAME = re.compile(r"^feed-[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$")
+
+# Health Log note types that are setup, not events.
+SKIP_NOTE_TYPES = {"🐴Profile", "🌾Feed", "🌾Hay", "🧢Tack"}
+# Health Log note type -> feed tag, so all three lists share one tag set.
+NOTE_TAG = {
+    "👀Observation": "health", "😎Behavior": "ground", "🤕Injury": "health",
+    "🤒Illness": "health", "🌸In Heat": "health", "💊Treatment": "meds",
+    "🙌🏼BodyWork": "health", "🚿Grooming": "grooming", "⚖️Weight": "health",
+    "❤️‍🩹Vitals": "health", "🏠Environmental": "barn", "🧲Farrier": "farrier",
+    "🩸Labs": "vet", "🪱Dewormer": "meds", "💉Vaccination": "vet",
+    "💉Injection": "meds", "🩻Imaging": "vet", "🦷Dental": "vet",
+    "🥼Surgery": "vet", "👩🏼‍🔬Experiment": "health", "🏥Appointment": "vet",
+    "💃 Show": "ride",
+}
+
+REPLY = re.compile(r"^\s*↳\s*(.+?):\s*(.*)$")
+META_BY = re.compile(r"^\s*by:\s*(.+)$", re.I)
+META_SOURCE = re.compile(r"^\s*source:\s*", re.I)
+META_COUNTS = re.compile(r"^\s*(\d+ photos?|\d+ videos?|reactions:)", re.I)
+VIDEOS = re.compile(r"(\d+) videos?", re.I)
+REACTIONS = re.compile(r"reactions:\s*(.+)$", re.I)
+MD_NOISE = re.compile(r"[*_`#>]+")
+
+
+def horse_name(task):
+    name = _dropdown_name(task, F_ANIMAL) or ""
+    if "🐴" not in name:            # dogs, goats and chickens aren't on this feed
+        return None
+    return name.replace("🐴", "").strip() or None
+
+
+def _when(task):
+    for key in ("start_date", "due_date", "date_created"):
+        v = task.get(key)
+        if v:
+            try:
+                return int(v)
+            except (TypeError, ValueError):
+                pass
+    return 0
+
+
+def parse_post(description):
+    """Split a Barn Feed description into text, replies, by, videos, reactions."""
+    text, replies, by, videos, reactions = [], [], None, 0, ""
+    for line in (description or "").splitlines():
+        m = REPLY.match(line)
+        if m:
+            replies.append({"who": m.group(1).strip(), "text": m.group(2).strip()})
+            continue
+        m = META_BY.match(line)
+        if m:
+            by = m.group(1).strip()
+            continue
+        if META_SOURCE.match(line):
+            continue
+        if META_COUNTS.match(line):
+            v = VIDEOS.search(line)
+            videos = int(v.group(1)) if v else 0
+            r = REACTIONS.search(line)
+            reactions = r.group(1).strip() if r else ""
+            continue
+        text.append(line)
+    body = "\n".join(text).strip()
+    return {"text": body, "replies": replies, "by": by, "videos": videos, "reactions": reactions}
+
+
+def _plain(text, limit=1200):
+    text = MD_NOISE.sub("", text or "")
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
+    return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + " …"
+
+
+def _tags(task):
+    return [t.get("name") for t in task.get("tags") or [] if t.get("name")]
+
+
+def to_feed_post(task, photos):
+    p = parse_post(task.get("text_content") or task.get("description") or "")
+    tags = _tags(task)
+    return {
+        "id": task.get("id"),
+        "source": "feed",
+        "when": _when(task),
+        "horse": horse_name(task),
+        "title": task.get("name") or "",
+        "text": p["text"],
+        "replies": p["replies"],
+        "by": p["by"],
+        "videos": p["videos"],
+        "reactions": p["reactions"],
+        "tags": [t for t in tags if t != "check-horse"],
+        "check": "check-horse" in tags,
+        "photos": photos,
+    }
+
+
+def to_log_post(task, source):
+    note = _dropdown_name(task, F_NOTE_TYPE)
+    if note in SKIP_NOTE_TYPES:
+        return None
+    horse = horse_name(task)
+    if source == "health" and not horse:
+        return None
+    tags = [NOTE_TAG.get(note, "health")] if source == "health" else ["ride"]
+    title = task.get("name") or ""
+    if horse and title.lower().startswith(horse.lower() + ":"):
+        title = title[len(horse) + 1:].strip()
+    return {
+        "id": task.get("id"),
+        "source": source,
+        "when": _when(task),
+        "horse": horse,
+        "title": title,
+        "text": _plain(task.get("text_content") or ""),
+        "replies": [],
+        "by": None,
+        "videos": 0,
+        "reactions": "",
+        "tags": tags,
+        "note": note,
+        "check": False,
+        "photos": [],
+    }
+
+
+# ---------------------------------------------------------------- photos
+def _load_index():
+    try:
+        with open(INDEX_PATH) as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def _save_index(index):
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        tmp = INDEX_PATH + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(index, f)
+        os.replace(tmp, INDEX_PATH)
+    except Exception as exc:
+        log.warning("could not write history photo index: %s", exc)
+
+
+def photo_path(name):
+    if not PHOTO_NAME.match(name or ""):
+        return None
+    path = os.path.join(IMAGE_CACHE_DIR, name)
+    return path if os.path.exists(path) else None
+
+
+def _photos(session, task, index, budget):
+    """Cached photo URLs for a Barn Feed task. budget is a one-item list."""
+    tid = task.get("id")
+    entry = index.get(tid)
+    fresh = (time.time() * 1000 - _when(task)) < RECHECK_MS
+    if entry is None or fresh:
+        if budget[0] <= 0:
+            return [f"/api/history-photo/{n}" for n in (entry or {}).get("files", []) if photo_path(n)]
+        try:
+            r = session.get(f"{BASE}/task/{tid}", timeout=HTTP_TIMEOUT)
+            r.raise_for_status()
+            atts = r.json().get("attachments") or []
+        except Exception as exc:
+            log.warning("history attachment lookup failed for %s: %s", tid, exc)
+            atts = None
+        if atts is not None:
+            files = []
+            for a in atts:
+                ext = (a.get("extension") or "").lower()
+                if not ((a.get("mimetype") or "").startswith("image/") or ext in {"jpg", "jpeg", "png", "webp"}):
+                    continue
+                name = f"feed-{re.sub(r'[^A-Za-z0-9_-]', '', str(a.get('id') or ''))[:60]}.{ext or 'jpg'}"
+                if not photo_path(name):
+                    if budget[0] <= 0:
+                        continue
+                    budget[0] -= 1
+                    try:
+                        img = session.get(a.get("url") or a.get("url_w_query"), timeout=HTTP_TIMEOUT)
+                        img.raise_for_status()
+                        os.makedirs(IMAGE_CACHE_DIR, exist_ok=True)
+                        with open(os.path.join(IMAGE_CACHE_DIR, name), "wb") as f:
+                            f.write(shrink_bytes(img.content))
+                    except Exception as exc:
+                        log.warning("history photo download failed for %s: %s", tid, exc)
+                        continue
+                files.append(name)
+            entry = {"files": files}
+            index[tid] = entry
+    return [f"/api/history-photo/{n}" for n in (entry or {}).get("files", []) if photo_path(n)]
+
+
+# ---------------------------------------------------------------- fetch
+def _fetch(session, list_id, since_ms):
+    tasks, page = [], 0
+    while True:
+        r = session.get(
+            f"{BASE}/list/{list_id}/task",
+            params={"include_closed": "true", "subtasks": "true", "page": page,
+                    "date_updated_gt": since_ms, "order_by": "created", "reverse": "true"},
+            timeout=HTTP_TIMEOUT,
+        )
+        r.raise_for_status()
+        payload = r.json()
+        batch = payload.get("tasks") or []
+        tasks.extend(batch)
+        if payload.get("last_page", True) or not batch or page > 30:
+            break
+        page += 1
+    return tasks
+
+
+class _HistoryCache:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.posts = []
+        self.fetched_at = 0.0
+        self.error = None
+
+    def snapshot(self):
+        with self.lock:
+            return {"live": bool(self.fetched_at), "fetched_at": self.fetched_at,
+                    "error": self.error, "posts": list(self.posts)}
+
+    def refresh(self):
+        if not TOKEN:
+            with self.lock:
+                self.error = "CLICKUP_TOKEN is not set"
+            return
+        try:
+            session = _session()
+            since = int((time.time() - DAYS_BACK * 86400) * 1000)
+            index, budget = _load_index(), [PHOTO_BUDGET]
+            posts = []
+            for t in _fetch(session, BARNFEED_LIST_ID, since):
+                posts.append(to_feed_post(t, _photos(session, t, index, budget)))
+            _save_index(index)
+            for list_id, source in ((HEALTH_LIST_ID, "health"), (TRAINING_LIST_ID, "training")):
+                try:
+                    for t in _fetch(session, list_id, since):
+                        p = to_log_post(t, source)
+                        if p and since <= p["when"] <= time.time() * 1000 + 86400000:
+                            posts.append(p)
+                except Exception as exc:          # one list down shouldn't blank the feed
+                    log.warning("history: %s list failed: %s", source, exc)
+            posts.sort(key=lambda p: p["when"], reverse=True)
+            with self.lock:
+                self.posts = posts
+                self.fetched_at = time.time()
+                self.error = None
+            log.info("history refresh ok: %d posts", len(posts))
+        except Exception as exc:
+            log.warning("history refresh failed: %s", exc)
+            with self.lock:
+                self.error = str(exc)
+
+    def loop(self):
+        while True:
+            self.refresh()
+            time.sleep(max(60, REFRESH_SECONDS))
+
+
+HISTORY = _HistoryCache()
+
+
+def start():
+    if not TOKEN:
+        log.warning("CLICKUP_TOKEN unset: History tab will say it can't reach ClickUp")
+        return
+    threading.Thread(target=HISTORY.loop, name="history-live-refresh", daemon=True).start()
+
+
+def history_payload():
+    return HISTORY.snapshot()

@@ -41,12 +41,14 @@ import GuidePage from "./GuidePage";
 import Care from "./Care";
 import Vet from "./Vet";
 import Blankets from "./Blankets";
+import History from "./History";
 
 
 
 // Tab badges are counted from the same live data each tab shows, so they
 // can't drift from what's on the tab.
 const buildTabs = ({ products, herd, tack, experiments }) => [
+  { id: "history", label: "History", icon: "📖" },
   { id: "blankets", label: "Blankets", icon: "🧥" },
   { id: "experiments", label: "Experiments", count: experiments, icon: "🧪" },
   { id: "care", label: "Care", icon: "🩺" },
@@ -88,7 +90,7 @@ function useNavHidden() {
 
 // The open tab lives in the address (#care/weight), so a copied link opens
 // the same spot. The home-screen app has no address bar, hence CopyLink.
-const TAB_IDS = ["board", "blankets", "products", "horses", "buckets", "tack", "experiments", "paddocks", "therapies", "care", "vet"];
+const TAB_IDS = ["board", "history", "blankets", "products", "horses", "buckets", "tack", "experiments", "paddocks", "therapies", "care", "vet"];
 const tabFromHash = () => {
   const t = window.location.hash.replace(/^#/, "").split("/")[0];
   return TAB_IDS.includes(t) ? t : "board";
@@ -184,6 +186,7 @@ export default function App() {
 
       <main className="wrap">
         {tab === "board" && <Board onBlankets={() => setTab("blankets")} />}
+        {tab === "history" && <History />}
         {tab === "blankets" && <Blankets />}
         {tab === "products" && (
           <Products

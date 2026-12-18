@@ -1,0 +1,6 @@
+[
+  {"horse": "Mickey", "text": "Turnout", "note": "Arena with a safe buddy, or her porch. Never the paddock: she leans on the fence.", "slots": ["AM", "PM"], "until_routine": true},
+  {"horse": "Mickey", "text": "Gabapentin, 5 caps", "note": "AM dose is in her feed bucket", "slots": ["Midday", "PM"], "until_routine": true},
+  {"horse": "Ulyssa", "text": "Cetirizine 10", "slots": ["AM", "PM"], "end_date": "2026-12-20"},
+  {"horse": "Qu", "text": "Hand walk, 15 min", "per_week": 5, "until_routine": true}
+]

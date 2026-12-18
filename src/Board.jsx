@@ -1,6 +1,7 @@
 /*
   The Barn Board — the landing tab. A corkboard with three kinds of paper:
 
+  - Today at the barn (TodayBox.jsx): the short shared tick list, on top.
   - Team notes: anyone with the link can pin or pull one (no login, same as
     Paddocks). Stored by the backend in SQLite.
   - Coming Up: open ClickUp Horse Health Log tasks with a due date in the next
@@ -15,6 +16,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { HORSE_COLOR } from "./data";
 import { telHref, useContacts } from "./useContacts";
 import { BlanketAlert } from "./Blankets";
+import TodayBox from "./TodayBox";
 
 const API = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.DEV)
   ? "http://localhost:8000"
@@ -244,6 +246,8 @@ export default function Board({ onBlankets }) {
         <h2>🐴 The Barn Board</h2>
         <div className="bb-sub">{updated ? `Updated ${updated}` : "Loading from ClickUp…"}</div>
       </header>
+
+      <TodayBox />
 
       <div className="bb-top">
         <BlanketAlert onOpen={onBlankets} />

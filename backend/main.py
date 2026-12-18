@@ -31,7 +31,9 @@ import approvals
 import appointments_live
 import vet_live
 import medical_live
+import history_live
 from checklist import router as checklist_router
+from today_list import router as today_router
 from checklist import json_vet_visits as checklist_json_vet_visits
 
 app = FastAPI(title="Horse Locations")
@@ -67,6 +69,7 @@ def _start_clickup_feed():
     vet_live.start()
     appointments_live.start()
     medical_live.start()
+    history_live.start()
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "data", "zones.db")
 
@@ -412,6 +415,22 @@ def get_protocol_image(task_id: str):
     return FileResponse(path, media_type=media_type, headers={"Cache-Control": "public, max-age=86400"})
 
 
+@app.get("/api/history")
+def get_history():
+    """Barn History: Barn Feed posts plus Health and Training Log entries, newest first."""
+    return history_live.history_payload()
+
+
+@app.get("/api/history-photo/{name}")
+def get_history_photo(name: str):
+    """A Barn Feed photo from the local cache (never hotlinked)."""
+    path = history_live.photo_path(name)
+    if not path:
+        raise HTTPException(status_code=404, detail="no cached photo")
+    media_type = mimetypes.guess_type(path)[0] or "image/jpeg"
+    return FileResponse(path, media_type=media_type, headers={"Cache-Control": "public, max-age=604800"})
+
+
 @app.get("/api/tack")
 def get_tack():
     """Per-horse bit/collar/boots and ranked saddle options from the 🧢 Tack Board list."""
@@ -583,6 +602,7 @@ def remove_note(note_id: int):
 
 # Shared checklists (/checklist/<id>); must be registered before the "/" mount.
 app.include_router(checklist_router)
+app.include_router(today_router)
 
 FRONTEND_DIST = os.path.join(os.path.dirname(__file__), "static")
 if os.path.isdir(FRONTEND_DIST):
