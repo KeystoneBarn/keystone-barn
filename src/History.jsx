@@ -11,8 +11,9 @@
   (filed from the Fjord Team group text by the barn-feed-filer task on
   Meghann's Mac) plus the Health Log and Training Log. Nothing here writes.
 */
-import { useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { HORSE_COLOR } from "./data";
+import logoIcon from "./img/keystone-barn-logo-icon.png";
 import "./history.css";
 
 const API = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.DEV)
@@ -37,23 +38,93 @@ const timeLabel = (ms) => new Date(ms).toLocaleTimeString([], { hour: "numeric",
 const color = (horse) => (horse && HORSE_COLOR[horse]) || "#5B6236";
 
 function useHistory() {
-  const [state, setState] = useState({ loading: true, posts: [], live: false, error: null });
+  const [state, setState] = useState({ loading: true, posts: [], live: false, error: null, tagList: [] });
   useEffect(() => {
     let alive = true;
     fetch(API + "/api/history")
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
-      .then((d) => alive && setState({ loading: false, posts: d.posts || [], live: !!d.live, error: d.error }))
-      .catch((e) => alive && setState({ loading: false, posts: [], live: false, error: String(e.message || e) }));
+      .then((d) => alive && setState({ loading: false, posts: d.posts || [], live: !!d.live, error: d.error, tagList: d.tag_list || [] }))
+      .catch((e) => alive && setState({ loading: false, posts: [], live: false, error: String(e.message || e), tagList: [] }));
     return () => { alive = false; };
   }, []);
-  return state;
+  const setPostTags = (id, tags) => setState((s) => ({ ...s, posts: s.posts.map((p) => (p.id === id ? { ...p, tags } : p)) }));
+  const setTagList = (tagList) => setState((s) => ({ ...s, tagList }));
+  return { ...state, setPostTags, setTagList };
 }
 
+// No horse on the post = the whole barn: show the barn logo, not a letter.
 function Avatar({ horse }) {
+  if (!horse) return <span className="hi-av hi-av-barn" aria-hidden="true"><img src={logoIcon} alt="" /></span>;
   return (
     <span className="hi-av" style={{ background: color(horse) }} aria-hidden="true">
-      {horse ? horse[0] : "K"}
+      {horse[0]}
     </span>
+  );
+}
+
+/* ------------------------------------------------------------ tags
+   One fixed list (backend/tag_list.py). Anyone can put a listed tag on a post
+   or take it off; only Meghann (site PIN) can add a new word to the list. */
+const TagCtx = createContext(null);
+const HORSE_BY_TAG = Object.fromEntries(Object.keys(HORSE_COLOR).map((h) => [h.toLowerCase(), h]));
+const PIN_KEY = "kb-today-pin";
+
+function TagChip({ t, onClick, on }) {
+  const horse = HORSE_BY_TAG[t];
+  return (
+    <button className="hi-tag" data-on={on ? "1" : "0"} onClick={onClick}>
+      {horse ? <><i style={{ background: color(horse) }} />{horse}</> : `#${t}`}
+    </button>
+  );
+}
+
+function TagPicker({ p, onClose }) {
+  const ctx = useContext(TagCtx);
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const [word, setWord] = useState("");
+  const toggle = async (t) => {
+    const on = !p.tags.includes(t);
+    setBusy(t); setErr("");
+    try {
+      const r = await fetch(API + "/api/history/tag", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: p.id, tag: t, on }) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || "Didn't save. Try again.");
+      ctx.setPostTags(p.id, on ? [...p.tags, t] : p.tags.filter((x) => x !== t));
+    } catch (e) { setErr(e.message); }
+    setBusy("");
+  };
+  const addWord = async () => {
+    let pin = ""; try { pin = sessionStorage.getItem(PIN_KEY) || ""; } catch { /* */ }
+    if (!pin) pin = window.prompt("Only Meghann adds new tags. PIN:") || "";
+    if (!pin) return;
+    setErr("");
+    const r = await fetch(API + "/api/tags", { method: "POST", headers: { "Content-Type": "application/json", "X-Pin": pin }, body: JSON.stringify({ tag: word }) });
+    if (r.status === 401) { try { sessionStorage.removeItem(PIN_KEY); } catch { /* */ } setErr("Wrong PIN."); return; }
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { setErr(d.detail || "Didn't save."); return; }
+    try { sessionStorage.setItem(PIN_KEY, pin); } catch { /* */ }
+    ctx.setTagList(d.tags);
+    const t = word.trim().toLowerCase().replace(/^#/, "");
+    setWord("");
+    if (!p.tags.includes(t)) toggle(t);
+  };
+  const horses = ctx.tagList.filter((t) => HORSE_BY_TAG[t]);
+  const rest = ctx.tagList.filter((t) => !HORSE_BY_TAG[t]);
+  return (
+    <div className="hi-picker">
+      <div className="hi-picker-head"><b>Tags</b><button className="hi-link" onClick={onClose}>Done</button></div>
+      {[horses, rest].map((group, i) => (
+        <div key={i} className="hi-picker-row">
+          {group.map((t) => <TagChip key={t} t={t} on={p.tags.includes(t)} onClick={() => !busy && toggle(t)} />)}
+        </div>
+      ))}
+      <div className="hi-picker-new">
+        <input value={word} onChange={(e) => setWord(e.target.value)} placeholder="New tag (Meghann only)" aria-label="New tag" />
+        <button className="hi-link" disabled={!word.trim()} onClick={addWord}>Add</button>
+      </div>
+      {busy && <p className="hi-picker-note">Saving…</p>}
+      {err && <p className="hi-picker-err">{err}</p>}
+    </div>
   );
 }
 
@@ -66,6 +137,8 @@ function Highlight({ text, q }) {
 }
 
 function Post({ p, q, onPhoto }) {
+  const ctx = useContext(TagCtx);
+  const [picking, setPicking] = useState(false);
   return (
     <article className="hi-post" data-check={p.check ? "1" : "0"}>
       <header className="hi-post-head">
@@ -97,10 +170,12 @@ function Post({ p, q, onPhoto }) {
       )}
       {p.check && <p className="hi-check">Not sure which horse. Meghann will check.</p>}
       <footer className="hi-foot">
-        {p.tags.map((t) => <span key={t} className="hi-tag">#{t}</span>)}
+        {p.tags.map((t) => <TagChip key={t} t={t} onClick={() => ctx.showTag(t)} />)}
+        <button className="hi-tag hi-tag-add" onClick={() => setPicking(!picking)} aria-label="Add or remove tags">+ tag</button>
         {p.videos > 0 && <span className="hi-vid">▶ {p.videos} video{p.videos > 1 ? "s" : ""} in the group text</span>}
         {p.reactions && <span className="hi-react">{p.reactions}</span>}
       </footer>
+      {picking && <TagPicker p={p} onClose={() => setPicking(false)} />}
     </article>
   );
 }
@@ -193,7 +268,8 @@ function Lightbox({ photos, index, onClose }) {
 const VIEWS = [["feed", "Feed"], ["calendar", "Calendar"], ["search", "Search"]];
 
 export default function History() {
-  const { loading, posts, live, error } = useHistory();
+  const { loading, posts, live, error, tagList, setPostTags, setTagList } = useHistory();
+  const [tag, setTag] = useState(null);
   const [view, setView] = useState("feed");
   const [horse, setHorse] = useState(null);
   const [q, setQ] = useState("");
@@ -206,7 +282,9 @@ export default function History() {
     for (const p of posts) if (p.horse) count[p.horse] = (count[p.horse] || 0) + 1;
     return Object.keys(count).sort();
   }, [posts]);
-  const mine = useMemo(() => (horse ? posts.filter((p) => p.horse === horse) : posts), [posts, horse]);
+  const mine = useMemo(() => posts.filter((p) =>
+    (!horse || p.horse === horse || p.tags.includes(horse.toLowerCase())) && (!tag || p.tags.includes(tag))), [posts, horse, tag]);
+  const showTag = (t) => { if (HORSE_BY_TAG[t]) { setHorse(HORSE_BY_TAG[t]); setTag(null); } else setTag(t); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const found = useMemo(() => {
     const s = q.trim().toLowerCase();
     return mine.filter((p) => (!onlyPhotos || p.photos.length) && (!s || [p.title, p.text, p.by, p.horse, ...p.tags, ...p.replies.flatMap((r) => [r.who, r.text])]
@@ -215,6 +293,7 @@ export default function History() {
   const onPhoto = (photos, index) => setBox({ photos, index });
 
   return (
+    <TagCtx.Provider value={{ tagList, setPostTags, setTagList, showTag }}>
     <div className="hi-wrap">
       <div className="hi-top">
         <h2 className="hi-h">History</h2>
@@ -234,6 +313,9 @@ export default function History() {
         ))}
       </div>
 
+      {tag && (
+        <div className="hi-tagbar">Showing <TagChip t={tag} on onClick={() => setTag(null)} /> <button className="hi-link" onClick={() => setTag(null)}>Show all</button></div>
+      )}
       {loading && <p className="hi-empty">Loading the barn's history…</p>}
       {!loading && !live && (
         <p className="hi-err">Can't reach ClickUp right now, so History is empty. Try again in a few minutes.{error ? ` (${error})` : ""}</p>
@@ -260,5 +342,6 @@ export default function History() {
 
       {box && <Lightbox photos={box.photos} index={box.index} onClose={() => setBox(null)} />}
     </div>
+    </TagCtx.Provider>
   );
 }

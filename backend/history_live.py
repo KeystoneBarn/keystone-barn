@@ -146,7 +146,8 @@ def to_feed_post(task, photos):
         "by": p["by"],
         "videos": p["videos"],
         "reactions": p["reactions"],
-        "tags": [t for t in tags if t != "check-horse"],
+        "tags": [],
+        "ctags": [t for t in tags if t != "check-horse"],
         "check": "check-horse" in tags,
         "photos": photos,
     }
@@ -175,6 +176,7 @@ def to_log_post(task, source):
         "videos": 0,
         "reactions": "",
         "tags": tags,
+        "ctags": _tags(task),
         "note": note,
         "check": False,
         "photos": [],
@@ -330,4 +332,37 @@ def start():
 
 
 def history_payload():
-    return HISTORY.snapshot()
+    """Posts with their tags: the list's own tag (log posts) plus any ClickUp tag
+    that's on the barn's fixed tag list. Tags outside the list stay in ClickUp
+    but don't show here, so the site only ever shows the agreed words."""
+    import tag_list
+    snap = HISTORY.snapshot()
+    allowed = set(tag_list.vocab())
+    out = []
+    for p in snap["posts"]:
+        q = dict(p)
+        seen = list(p["tags"])
+        for t in p.get("ctags") or []:
+            t = t.lower()
+            if t in allowed and t not in seen:
+                seen.append(t)
+        q["tags"] = seen
+        q.pop("ctags", None)
+        out.append(q)
+    snap["posts"] = out
+    snap["tag_list"] = tag_list.vocab()
+    return snap
+
+
+def set_post_tag(task_id, tag, on):
+    """Change one post's ClickUp tags in the cache right away (ClickUp itself is
+    written by tag_list), so the next /api/history shows it without a refresh."""
+    with HISTORY.lock:
+        for p in HISTORY.posts:
+            if p["id"] == task_id:
+                tags = [t for t in (p.get("ctags") or []) if t.lower() != tag]
+                if on:
+                    tags.append(tag)
+                p["ctags"] = tags
+                return True
+    return False

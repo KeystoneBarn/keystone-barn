@@ -89,3 +89,22 @@
 .hi-lb-prev { left: 10px; }
 .hi-lb-next { right: 10px; }
 .hi-cal-day[data-on="1"] .hi-cal-dots i { box-shadow: 0 0 0 1.5px var(--limewash); }
+.hi-av-barn { background: #fff; border: 1px solid #d4cfc4; }
+.hi-av-barn img { width: 30px; height: 30px; object-fit: contain; }
+
+/* tags */
+button.hi-tag { border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+.hi-tag i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.hi-tag[data-on="1"] { background: var(--galv, #5B6236); color: #F5F0E6; }
+.hi-tag-add { background: transparent !important; border: 1px dashed #c9c1ad !important; color: #7a7263 !important; }
+.hi-picker { margin-top: 10px; border-top: 1px dashed #ddd3bd; padding-top: 10px; }
+.hi-picker-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 14px; }
+.hi-picker-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.hi-picker-row .hi-tag { font-size: 14px; padding: 6px 11px; }
+.hi-picker-new { display: flex; gap: 8px; align-items: center; }
+.hi-picker-new input { flex: 1; font: inherit; font-size: 16px; padding: 6px 9px; border: 1px solid #cfc4a8; border-radius: 8px; }
+.hi-picker-note { font-size: 13px; color: #7a7263; margin: 6px 0 0; }
+.hi-picker-err { font-size: 13px; color: #8B2020; font-weight: 600; margin: 6px 0 0; }
+.hi-link { border: 0; background: none; cursor: pointer; font-family: "Archivo Narrow", sans-serif; font-weight: 700; font-size: 14px; color: #6b5a3a; text-decoration: underline; padding: 4px 2px; }
+.hi-link:disabled { opacity: .4; cursor: default; }
+.hi-tagbar { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 14px; color: #5d584c; }
