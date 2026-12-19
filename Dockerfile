@@ -19,4 +19,7 @@ COPY backend/ ./
 COPY --from=frontend /app/dist/ ./static/
 RUN mkdir -p data
 EXPOSE 8000
+# Many refresher threads each get their own malloc arena by default, which
+# fragments memory on a 512 MB instance; two arenas is the usual fix.
+ENV MALLOC_ARENA_MAX=2
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

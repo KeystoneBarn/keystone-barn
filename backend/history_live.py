@@ -49,6 +49,7 @@ HEALTH_LIST_ID = os.environ.get("CLICKUP_HEALTH_LIST", "901715510360")
 TRAINING_LIST_ID = os.environ.get("CLICKUP_TRAINING_LIST", "901717915141")
 REFRESH_SECONDS = int(os.environ.get("CLICKUP_HISTORY_REFRESH_SECONDS", "600"))
 DAYS_BACK = int(os.environ.get("HISTORY_DAYS_BACK", "400"))
+FULL_EVERY = int(os.environ.get("HISTORY_FULL_REFRESH_SECONDS", str(6 * 3600)))  # catches deletions
 PHOTO_BUDGET = int(os.environ.get("HISTORY_PHOTO_BUDGET", "40"))  # downloads per refresh
 RECHECK_MS = 2 * 86400 * 1000
 
@@ -317,7 +318,9 @@ def _photos(session, task, index, budget):
 
 # ---------------------------------------------------------------- fetch
 def _fetch(session, list_id, since_ms):
-    tasks, page = [], 0
+    """Yield tasks a page at a time, so a page is turned into posts and let go
+    before the next one is read (instead of holding the whole list at once)."""
+    page = 0
     while True:
         r = session.get(
             f"{BASE}/list/{list_id}/task",
@@ -328,17 +331,20 @@ def _fetch(session, list_id, since_ms):
         r.raise_for_status()
         payload = r.json()
         batch = payload.get("tasks") or []
-        tasks.extend(batch)
-        if payload.get("last_page", True) or not batch or page > 30:
+        last = payload.get("last_page", True)
+        del payload
+        yield from batch
+        if last or not batch or page > 30:
             break
         page += 1
-    return tasks
 
 
 class _HistoryCache:
     def __init__(self):
         self.lock = threading.Lock()
         self.posts = []
+        self.by_task = {}         # task id -> its posts (an entry plus its follow-ups)
+        self.full_at = 0.0
         self.fetched_at = 0.0
         self.error = None
 
@@ -348,32 +354,44 @@ class _HistoryCache:
                     "error": self.error, "posts": list(self.posts)}
 
     def refresh(self):
+        """A full fetch on start and every FULL_EVERY seconds; in between, only
+        tasks changed since the last fetch are pulled and swapped in. The full
+        400-day pull of three lists was the biggest memory spike on the server."""
         if not TOKEN:
             with self.lock:
                 self.error = "CLICKUP_TOKEN is not set"
             return
         try:
             session = _session()
-            since = int((time.time() - DAYS_BACK * 86400) * 1000)
+            now = time.time()
+            full = not self.by_task or now - self.full_at > FULL_EVERY
+            window = int((now - DAYS_BACK * 86400) * 1000)
+            since = window if full else int((self.fetched_at - 300) * 1000)
+            by_task = {} if full else dict(self.by_task)
             index, budget = _load_index(), [PHOTO_BUDGET]
-            posts = []
             for t in _fetch(session, BARNFEED_LIST_ID, since):
-                posts.append(to_feed_post(t, _photos(session, t, index, budget)))
+                by_task[t["id"]] = [to_feed_post(t, _photos(session, t, index, budget))]
             _save_index(index)
             for list_id, source in ((HEALTH_LIST_ID, "health"), (TRAINING_LIST_ID, "training")):
                 try:
                     for t in _fetch(session, list_id, since):
-                        for p in to_log_posts(t, source):
-                            if since <= p["when"] <= time.time() * 1000 + 86400000:
-                                posts.append(p)
+                        by_task[t["id"]] = to_log_posts(t, source)
                 except Exception as exc:          # one list down shouldn't blank the feed
                     log.warning("history: %s list failed: %s", source, exc)
+                    if full:
+                        by_task.update({k: v for k, v in self.by_task.items()
+                                        if v and v[0]["source"] == source})
+            limit = now * 1000 + 86400000
+            posts = [p for ps in by_task.values() for p in ps if window <= p["when"] <= limit]
             posts.sort(key=lambda p: p["when"], reverse=True)
             with self.lock:
+                self.by_task = by_task
                 self.posts = posts
-                self.fetched_at = time.time()
+                self.fetched_at = now
+                if full:
+                    self.full_at = now
                 self.error = None
-            log.info("history refresh ok: %d posts", len(posts))
+            log.info("history refresh ok (%s): %d posts", "full" if full else "changes", len(posts))
         except Exception as exc:
             log.warning("history refresh failed: %s", exc)
             with self.lock:

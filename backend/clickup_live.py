@@ -284,8 +284,50 @@ def _fetch_image(session, task_id, index, preferred=None):
 
 
 # ---------------------------------------------------------------- fetch/build
+# ClickUp repeats each dropdown's whole option list (every horse, every product)
+# on every task it returns. Thousands of tasks x those lists was most of the
+# server's memory. share_options() swaps each copy for one shared object per
+# field, so the code reads exactly the same data, held once.
+_SHARED_CONFIGS = {}
+_SHARED_LOCK = threading.Lock()
+
+
+def _share_task(task):
+    for f in task.get("custom_fields") or []:
+        tc = f.get("type_config")
+        if not tc:
+            continue
+        key = (f.get("id"), json.dumps(tc, sort_keys=True, separators=(",", ":")))
+        with _SHARED_LOCK:
+            f["type_config"] = _SHARED_CONFIGS.setdefault(key, tc)
+            if len(_SHARED_CONFIGS) > 2000:      # options edited many times: start over
+                _SHARED_CONFIGS.clear()
+    for sub in task.get("subtasks") or []:
+        if isinstance(sub, dict):
+            _share_task(sub)
+
+
+def share_options(payload):
+    if isinstance(payload, dict):
+        for t in payload.get("tasks") or []:
+            if isinstance(t, dict):
+                _share_task(t)
+        if isinstance(payload.get("custom_fields"), list):
+            _share_task(payload)
+    return payload
+
+
+class _SlimSession(requests.Session):
+    """A requests session whose .json() shares dropdown option lists."""
+    def request(self, *a, **kw):
+        resp = super().request(*a, **kw)
+        raw = resp.json
+        resp.json = lambda **k: share_options(raw(**k))
+        return resp
+
+
 def _session():
-    s = requests.Session()
+    s = _SlimSession()
     s.headers.update({"Authorization": TOKEN})
     return s
 

@@ -9,6 +9,9 @@ import sqlite3
 import json
 import mimetypes
 import os
+import logging
+import threading
+import time
 from datetime import datetime, timezone
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
@@ -54,22 +57,28 @@ async def _cache_headers(request, call_next):
     return response
 
 
+STAGGER_SECONDS = int(os.environ.get("LIVE_START_STAGGER_SECONDS", "8"))
+
+
 @app.on_event("startup")
 def _start_clickup_feed():
-    clickup_live.start()
-    feed_live.start()
-    experiments_live.start()
-    board_live.start()
-    horses_live.start()
-    protocols_live.start()
-    tack_live.start()
-    contacts_live.start()
-    care_live.start()
-    tasks_live.start()
-    vet_live.start()
-    appointments_live.start()
-    medical_live.start()
-    history_live.start()
+    """Start each ClickUp refresher a few seconds apart, so their first big
+    fetches don't all sit in memory at the same moment after a deploy."""
+    starters = [clickup_live.start, feed_live.start, board_live.start, tasks_live.start,
+                horses_live.start, care_live.start, vet_live.start, appointments_live.start,
+                tack_live.start, protocols_live.start, contacts_live.start,
+                experiments_live.start, medical_live.start, history_live.start]
+
+    def run():
+        for i, start in enumerate(starters):
+            if i:
+                time.sleep(STAGGER_SECONDS)
+            try:
+                start()
+            except Exception as exc:
+                logging.getLogger(__name__).warning("start %s failed: %s", start.__module__, exc)
+
+    threading.Thread(target=run, name="live-starters", daemon=True).start()
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "data", "zones.db")
 
