@@ -365,7 +365,7 @@ export default function Buckets() {
       <HorseIndex horses={horses} selected={selected} onSelect={setSelected} />
 
       {view === "prep" ? (
-        <PrepWeek records={live ? records : null} selected={selected} />
+        <PrepWeek records={live ? records : null} selected={selected} liveImgByName={liveImgByName} />
       ) : (
         <>
           <div className="bk-grid">

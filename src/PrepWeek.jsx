@@ -13,6 +13,11 @@ import {
 import "./feedPrep.css";
 
 const full = (product) => BUCKET_PRODUCTS[product]?.full || product;
+// Same picture lookup as the Current feeding cards (Buckets.jsx ItemRow).
+const imgFor = (product, liveImgByName = {}) => {
+  const p = BUCKET_PRODUCTS[product];
+  return p?.img || liveImgByName[p?.full] || liveImgByName[product];
+};
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function Planned() {
@@ -162,7 +167,7 @@ function Segment({ s }) {
   );
 }
 
-function BucketList({ label, groups, when }) {
+function BucketList({ label, groups, when, liveImgByName }) {
   if (!groups.length) return null;
   return (
     <div className="bk-meal">
@@ -172,6 +177,9 @@ function BucketList({ label, groups, when }) {
       <ul className="bk-items">
         {groups.map((g) => (
           <li className="bk-item fp-item" key={g.product} data-kind={g.kind}>
+            {imgFor(g.product, liveImgByName) && (
+              <span className="bk-thumb"><img src={imgFor(g.product, liveImgByName)} alt="" loading="lazy" /></span>
+            )}
             <span className="bk-info">
               <span className="bk-product">{full(g.product)}</span>
               {g.kind === "med" && <span className="bk-type-inline" style={{ color: "#5b3e7a" }}>Medication</span>}
@@ -186,7 +194,7 @@ function BucketList({ label, groups, when }) {
   );
 }
 
-function HorsePrep({ h }) {
+function HorsePrep({ h, liveImgByName }) {
   const changed = (g) => g.segments.length > 1 || g.segments.some((s) => s.planned || s.conflict || s.days < 7);
   const n = [...h.am, ...h.pm].filter(changed).length;
   return (
@@ -196,8 +204,8 @@ function HorsePrep({ h }) {
         <h3 className="bk-name">{h.horse}</h3>
         <span className="bk-count">{n ? `${n} changing` : "no changes"}</span>
       </header>
-      <BucketList label="bucket" when="AM" groups={h.am} />
-      <BucketList label={h.pm.every((g) => g.kind === "med") ? "evening trip" : "bucket"} when="PM" groups={h.pm} />
+      <BucketList label="bucket" when="AM" groups={h.am} liveImgByName={liveImgByName} />
+      <BucketList label={h.pm.every((g) => g.kind === "med") ? "evening trip" : "bucket"} when="PM" groups={h.pm} liveImgByName={liveImgByName} />
     </article>
   );
 }
@@ -227,7 +235,7 @@ function Totals({ week }) {
   );
 }
 
-export default function PrepWeek({ records, selected }) {
+export default function PrepWeek({ records, selected, liveImgByName }) {
   const today = barnToday();
   const [monday, setMonday] = useState(() => upcomingMonday(today));
   const week = useMemo(() => buildWeek(records || [], monday), [records, monday]);
@@ -248,7 +256,7 @@ export default function PrepWeek({ records, selected }) {
       <Changes changes={changes} />
       <Alerts week={week} />
       <div className="bk-grid">
-        {horses.map((h) => <HorsePrep key={h.horse} h={h} />)}
+        {horses.map((h) => <HorsePrep key={h.horse} h={h} liveImgByName={liveImgByName} />)}
       </div>
       {!selected && <Totals week={week} />}
     </div>
