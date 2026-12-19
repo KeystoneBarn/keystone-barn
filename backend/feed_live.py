@@ -59,6 +59,7 @@ FEED_NOTE_TYPE = "🌾Feed"
 HAY_NOTE_TYPE = "🌾Hay"
 MED_NOTE_TYPE = "💊Treatment"
 MED_NOTE_TYPE_ID = "ad3ed7d8-11d9-4290-8c03-1a440dd765de"
+INJECTION_NOTE_TYPE_ID = "7d321906-8dfa-4e91-9ce5-64666aaf9f1f"   # 💉Injection: always by hand
 # ClickUp all-day dates arrive as 04:00 barn time (09:00 UTC) from the app, but
 # as 04:00 UTC (midnight Eastern) from API-created records like the Dex doses.
 # Shifting by -4h puts both on the intended day, and keeps a Central-time
@@ -392,8 +393,8 @@ def _fetch_replaced(session, records):
     return out
 
 
-def _fetch_treatment_subtasks(session):
-    """Every 💊Treatment subtask in the Health Log, open or closed."""
+def _fetch_treatment_subtasks(session, note_type_id=MED_NOTE_TYPE_ID):
+    """Every 💊Treatment subtask (or another note type's) in the Health Log, open or closed."""
     tasks, page = [], 0
     while True:
         resp = session.get(
@@ -401,7 +402,7 @@ def _fetch_treatment_subtasks(session):
             params={
                 "include_closed": "true",
                 "subtasks": "true",
-                "custom_fields": json.dumps([{"field_id": F_NOTE_TYPE, "operator": "=", "value": MED_NOTE_TYPE_ID}]),
+                "custom_fields": json.dumps([{"field_id": F_NOTE_TYPE, "operator": "=", "value": note_type_id}]),
                 "page": page,
             },
             timeout=HTTP_TIMEOUT,
@@ -476,7 +477,8 @@ def _hand_doses(tasks):
             continue
         when = _dropdown_name(t, F_AMPM)
         name = t.get("name") or ""
-        if when and not NOT_BUCKET.search(name):
+        injection = (_dropdown_name(t, F_NOTE_TYPE) or "").endswith("Injection")
+        if when and not injection and not NOT_BUCKET.search(name):
             continue
         horse = _horse_name(t)
         if horse and name.lower().startswith(horse.lower() + ":"):
@@ -592,7 +594,13 @@ class _FeedCache:
                 subtasks = []
             doses = _given_doses(subtasks)
             schedule = _dose_schedule(subtasks)
-            hand = _hand_doses(subtasks) if subtasks else None
+            try:
+                shots = _fetch_treatment_subtasks(session, INJECTION_NOTE_TYPE_ID)
+            except Exception as exc:
+                log.warning("injection subtask fetch failed: %s", exc)
+                shots = None
+            hand = (_hand_doses(subtasks + (shots or []))
+                    if subtasks and shots is not None else None)
             for r in records:
                 r["doses"] = schedule.get(r["id"], [])
             by_horse = {}
