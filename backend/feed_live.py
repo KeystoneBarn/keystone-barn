@@ -84,8 +84,14 @@ SPLIT = {
     )
     for w in ("AM", "PM")
 }
-# 💊Treatment records that are never in a feed bucket even if AM/PM got set
-NOT_BUCKET = re.compile(r"\b(series|inject\w*|IM|IV|topical|appointment|shockwave)\b", re.I)
+# 💊Treatment records that are never in a feed bucket even if AM/PM got set.
+# Eligibility comes from the fields (AM/PM, Value) and these route words, never
+# from "series" or "course" in a title: Hugo's oral Dex taper is named "... series".
+NOT_BUCKET = re.compile(r"\b(inject\w*|IM|IV|topical|appointment|shockwave)\b", re.I)
+# How far back closed records are kept, so a past week still shows a course
+# that has since been marked complete.
+HISTORY_DAYS = int(os.environ.get("CLICKUP_FEED_HISTORY_DAYS", "63"))
+DONE_STATUSES = ("complete", "completed", "closed", "done")
 
 
 def _horse_name(task):
@@ -181,6 +187,18 @@ def _day(ms):
     return dt.strftime("%Y-%m-%d")
 
 
+def _closed_day(task):
+    """The barn-local day a task was closed (a real timestamp, so true Chicago time)."""
+    ms = task.get("date_closed") or task.get("date_done")
+    if not ms:
+        return None
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.fromtimestamp(int(ms) / 1000, tz=ZoneInfo("America/Chicago")).strftime("%Y-%m-%d")
+    except (TypeError, ValueError):
+        return None
+
+
 def _qty(task):
     for f in task.get("custom_fields") or []:
         if f.get("id") == F_VALUE:
@@ -192,7 +210,7 @@ def _qty(task):
     return None
 
 
-def _to_med(task, doses):
+def _to_med(task, doses, schedule=None):
     """An in-progress 💊Treatment given in the bucket -> its oral-med lines.
 
     AM or PM set: one line. AM/PM blank (the dropdown has no "both"): a
@@ -231,7 +249,18 @@ def _to_med(task, doses):
             "last_dose": None,
         }
 
-    if ampm:
+    if qty is None and ampm:
+        # A taper keeps its amounts on the dose subtasks: show today's planned one.
+        today = _barn_today()
+        todays = [d for d in (schedule or {}).get(task.get("id"), [])
+                  if d["date"] == today and d["qty"] is not None and (d["when"] or ampm).upper() == ampm.upper()]
+        if len(todays) == 1:
+            unit = todays[0]["unit"] or unit
+            meds = [line(ampm.upper(), todays[0]["qty"])]
+            meds[0]["today"] = {"planned": not todays[0]["given"], "given": todays[0]["given"]}
+        else:
+            meds = [line(ampm.upper(), None)]
+    elif ampm:
         meds = [line(ampm.upper(), qty)]
     else:
         markdown = task.get("markdown_description") or task.get("description") or ""
@@ -295,6 +324,13 @@ def _to_record(task):
     markdown = task.get("markdown_description") or task.get("description") or ""
     notes = _clean_md(markdown)
     product = _product_name(task)
+    closed = _status(task) not in FETCH_STATUSES
+    end = _day(task.get("due_date"))
+    closed_on = _closed_day(task) if closed else None
+    # A closed record never runs past the day it was closed, so a course
+    # stopped early can't spill into later buckets.
+    if closed_on and (not end or closed_on < end):
+        end = closed_on
     return {
         "id": task.get("id"),
         "name": name,
@@ -303,7 +339,8 @@ def _to_record(task):
         # "to do" = planned. A closed record only gets here as the predecessor a
         # "Replaces" note points to, for the "was" side of a change.
         "planned": _status(task) == "to do",
-        "closed": _status(task) not in FETCH_STATUSES,
+        "closed": closed,
+        "closed_on": closed_on,
         "horse": _horse_name(task),
         "product": product,
         "hay": bool(product and "hay" in product.lower()) or bool(re.search(r"\bhay\b", name, re.I)),
@@ -311,7 +348,7 @@ def _to_record(task):
         "unit": _dropdown_name(task, F_UNIT),
         "when": ampm,
         "start": _day(task.get("start_date")),
-        "end": _day(task.get("due_date")),
+        "end": end,
         "notes": notes,
         "replaces": _replaces(markdown),
         "split": _split(notes),
@@ -355,8 +392,8 @@ def _fetch_replaced(session, records):
     return out
 
 
-def _fetch_dose_subtasks(session):
-    """parent id -> completed dose subtasks (oldest first), 💊Treatment only."""
+def _fetch_treatment_subtasks(session):
+    """Every 💊Treatment subtask in the Health Log, open or closed."""
     tasks, page = [], 0
     while True:
         resp = session.get(
@@ -378,12 +415,19 @@ def _fetch_dose_subtasks(session):
         page += 1
         if page > 20:
             break
+    return [t for t in tasks if t.get("parent")]
+
+
+def _fetch_dose_subtasks(session):
+    """parent id -> completed dose subtasks (oldest first), 💊Treatment only."""
+    return _given_doses(_fetch_treatment_subtasks(session))
+
+
+def _given_doses(tasks):
     doses = {}
     for t in tasks:
         parent = t.get("parent")
-        raw = t.get("status")
-        status = (raw.get("status") if isinstance(raw, dict) else raw) or ""
-        if not parent or status.lower() not in ("complete", "completed", "closed", "done"):
+        if not parent or _status(t) not in DONE_STATUSES:
             continue
         qty = _qty(t)
         unit = _dropdown_name(t, F_UNIT)
@@ -394,6 +438,69 @@ def _fetch_dose_subtasks(session):
     for v in doses.values():
         v.sort(key=lambda d: d["date"] or "")
     return doses
+
+
+def _dose_schedule(tasks):
+    """parent id -> its dated dose subtasks, planned and given, oldest first.
+
+    Each is {id, date, qty, unit, when, given}. A taper keeps its day-by-day
+    amount here (Hugo's Dex: 5, 5, 5, 4 ... tablets). "given" is only ever a
+    Complete subtask; anything else is planned. Undated subtasks are left out.
+    """
+    out = {}
+    for t in tasks:
+        date = _day(t.get("due_date") or t.get("start_date"))
+        if not t.get("parent") or not date:
+            continue
+        out.setdefault(t["parent"], []).append({
+            "id": t.get("id"),
+            "date": date,
+            "qty": _qty(t),
+            "unit": _dropdown_name(t, F_UNIT),
+            "when": _dropdown_name(t, F_AMPM),
+            "given": _status(t) in DONE_STATUSES,
+        })
+    for v in out.values():
+        v.sort(key=lambda d: d["date"])
+    return out
+
+
+def _fetch_recent_closed(session):
+    """Feed and Treatment records closed in the last HISTORY_DAYS, for past weeks."""
+    since = int((time.time() - HISTORY_DAYS * 86400) * 1000)
+    tasks, page = [], 0
+    while True:
+        resp = session.get(
+            f"{BASE}/list/{HEALTH_LIST_ID}/task",
+            params={"statuses[]": ["complete"], "include_closed": "true", "subtasks": "false",
+                    "include_markdown_description": "true", "date_updated_gt": since, "page": page},
+            timeout=HTTP_TIMEOUT,
+        )
+        resp.raise_for_status()
+        payload = resp.json()
+        batch = payload.get("tasks") or []
+        tasks.extend(batch)
+        if payload.get("last_page", True) or not batch:
+            break
+        page += 1
+        if page > 20:
+            break
+    return tasks
+
+
+def _history_records(tasks, have_ids, today=None):
+    """Closed bucket records whose (clipped) end is within the history window."""
+    today = today or _barn_today()
+    cutoff = (datetime.strptime(today, "%Y-%m-%d") - timedelta(days=HISTORY_DAYS)).strftime("%Y-%m-%d")
+    out = []
+    for t in tasks:
+        if t.get("id") in have_ids:
+            continue
+        rec = _to_record(t)
+        # No end date at all: nothing says which days it covered, so leave it out.
+        if rec and rec["closed"] and rec["end"] and rec["end"] >= cutoff:
+            out.append(rec)
+    return out
 
 
 class _FeedCache:
@@ -437,18 +544,27 @@ class _FeedCache:
             fetched = _fetch_feed_tasks(session)
             records = [r for r in (_to_record(t) for t in fetched) if r]
             records += _fetch_replaced(session, records)
+            try:
+                records += _history_records(_fetch_recent_closed(session), {r["id"] for r in records})
+            except Exception as exc:
+                # Past weeks lose their closed courses; this week and later are unaffected.
+                log.warning("closed history fetch failed: %s", exc)
             hay = sorted((h for h in (_to_hay(t) for t in fetched) if h), key=lambda h: h["horse"])
             # Current feeding is still "in progress" only; "to do" is for week prep.
             tasks = [t for t in fetched if _status(t) == ACTIVE_STATUS]
             try:
-                doses = _fetch_dose_subtasks(session)
+                subtasks = _fetch_treatment_subtasks(session)
             except Exception as exc:
                 # Dose history is a nice-to-have; the meds themselves still show.
                 log.warning("dose subtask fetch failed: %s", exc)
-                doses = {}
+                subtasks = []
+            doses = _given_doses(subtasks)
+            schedule = _dose_schedule(subtasks)
+            for r in records:
+                r["doses"] = schedule.get(r["id"], [])
             by_horse = {}
             for t in tasks:
-                meds = _to_med(t, doses)
+                meds = _to_med(t, doses, schedule)
                 if meds:
                     for med in meds:
                         bucket = by_horse.setdefault(med.pop("horse"), {"am": [], "pm": [], "meds": []})

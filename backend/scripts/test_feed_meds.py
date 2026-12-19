@@ -36,18 +36,24 @@ def task(tid, note, product, qty=None, unit=None, ampm=None, animal=None, start=
 
 def main():
     # Start date alone = when an ongoing daily med began, not a course
-    daily = fl._to_med(task("mickey-prascend", 5, 10, "2", 2, 0, 3, start="1756800000000"), {})
+    daily = fl._to_med(task("mickey-prascend", 5, 10, "2", 2, 0, 3, start="1756800000000"), {})[0]
     assert daily["horse"] == "Mickey" and daily["amount"] == "2 tablets" and daily["course"] is None, daily
 
     doses = {"reserpine": [{"date": "2026-09-01", "amount": None}, {"date": "2026-09-02", "amount": None}]}
-    course = fl._to_med(task("reserpine", 5, 55, None, None, 0, 1, "1788253200000", "1790845200000"), doses)
+    today = fl._barn_today
+    fl._barn_today = lambda: "2026-09-15"  # inside the course, so it isn't past due
+    try:
+        course = fl._to_med(task("reserpine", 5, 55, "1", 2, 0, 1, "1788253200000", "1790845200000"), doses)[0]
+    finally:
+        fl._barn_today = today
     assert course["course"] == {"start": "2026-09-01", "end": "2026-10-01"}, course
     assert course["doses_given"] == 2 and course["last_dose"]["date"] == "2026-09-02"
 
     # Injection series: 💊Treatment but no AM/PM -> not a bucket med
-    assert fl._to_med(task("adequan", 5, 20, "5", 3, None, 1), {}) is None
+    # (the real Adequan series records carry no Value and no AM/PM)
+    assert fl._to_med(task("adequan", 5, 20, None, 3, None, 1), {}) == []
     # Feed entries are left to _to_line
-    assert fl._to_med(task("feed", 11, 10, "1", 2, 0, 3), {}) is None
+    assert fl._to_med(task("feed", 11, 10, "1", 2, 0, 3), {}) == []
     assert fl._day("1788580800000") == "2026-09-05"   # API-created (midnight Eastern) all-day date
 
     # Week prep records: the real planned TopLine record (read 2026-11-01)
@@ -61,7 +67,7 @@ def main():
     old = fl._to_record(task("86dzjhqf4", 11, 10, "2.5", 0, 0, 1, start="1769594400000", due="1793527200000"))
     assert not old["planned"] and old["end"] == "2026-11-01", old
     # Injection series and dose subtasks never become bucket records
-    assert fl._to_record(task("adequan", 5, 20, "5", 3, None, 1)) is None
+    assert fl._to_record(task("adequan", 5, 20, None, 3, None, 1)) is None
     assert fl._to_record({**task("dose", 5, 10, "2", 0, 0, 1), "parent": "x"}) is None
     split = fl._to_record(task("dig", 11, 10, "2", 0, None, 1, md="Split: AM 1 lb, PM 1 lb."))
     assert split["split"] == {"AM": 1.0, "PM": 1.0}, split

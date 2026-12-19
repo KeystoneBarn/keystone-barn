@@ -8,7 +8,7 @@ import { useMemo, useState } from "react";
 import { BUCKET_PRODUCTS } from "./bucketData";
 import { HORSE_COLOR } from "./data";
 import {
-  buildWeek, barnToday, upcomingMonday, mondayOf, addDays, fmtDay, fmtRange, amountText,
+  buildWeek, recordLabel, barnToday, upcomingMonday, mondayOf, addDays, fmtDay, fmtRange, amountText,
 } from "./weekPrep";
 import "./feedPrep.css";
 
@@ -18,6 +18,13 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 function Planned() {
   return <span className="fp-badge">Planned</span>;
 }
+
+// Only a Complete dose subtask makes a day "given"; planned stays separate.
+function Given() {
+  return <span className="fp-badge" data-given="1">Given</span>;
+}
+
+const TAPER = "See taper plan";
 
 function WeekPicker({ monday, setMonday, today }) {
   const upcoming = upcomingMonday(today);
@@ -49,6 +56,7 @@ function WeekPicker({ monday, setMonday, today }) {
 
 function stateText(s) {
   if (!s) return "none";
+  if (s.seeTaper) return TAPER;
   return amountText(s.qty, s.unit);
 }
 
@@ -74,9 +82,9 @@ function Changes({ changes }) {
                   <span className="fp-arrow">→</span>
                   <span className="fp-new">{c.to ? stateText(c.to) : "stops"}</span>
                   <span className="fp-eff">from {fmtDay(c.date, true)}</span>
-                  {c.to?.record.planned && <Planned />}
+                  {c.to?.planned && <Planned />}
                 </div>
-                {src && <div className="fp-src">Source: {src.name}</div>}
+                {src && <div className="fp-src">Source: {recordLabel(src)}</div>}
               </li>
             );
           })}
@@ -99,7 +107,7 @@ function Alerts({ week }) {
             {week.conflicts.map((c, i) => (
               <li key={i}>
                 <b>{c.horse} {c.when} · {full(c.product)}</b>, {fmtRange(c.from, c.to)}: {c.records.length} records apply and
-                none says it replaces the other ({c.records.map((r) => `${r.name} — ${amountText(r.qty, r.unit)}${r.planned ? ", planned" : ""}`).join("; ")}).
+                none says it replaces the other ({c.records.map((r) => `${recordLabel(r)} — ${amountText(r.qty, r.unit)}${r.planned ? ", planned" : ""}`).join("; ")}).
               </li>
             ))}
           </ul>
@@ -118,7 +126,7 @@ function Alerts({ week }) {
         <div className="fp-alert" data-k="gap">
           <h4>Check these records</h4>
           <ul>
-            {major.map((g, i) => <li key={i}><b>{g.record.name}</b>: {g.problem}</li>)}
+            {major.map((g, i) => <li key={i}><b>{recordLabel(g.record)}</b>: {g.problem}</li>)}
           </ul>
         </div>
       )}
@@ -143,12 +151,13 @@ function Segment({ s }) {
   }
   return (
     <div className="fp-seg">
-      <span className="fp-seg-amt">{amountText(s.qty, s.unit)}</span>
+      <span className="fp-seg-amt">{s.seeTaper ? TAPER : amountText(s.qty, s.unit)}</span>
       <span className="fp-seg-dates">
         {fmtRange(s.from, s.to)} · {plural(s.days, "bucket")}
         {s.splitOf != null ? ` · from ${amountText(s.splitOf, s.unit)}/day split` : ""}
       </span>
       {s.planned && <Planned />}
+      {s.given && <Given />}
     </div>
   );
 }

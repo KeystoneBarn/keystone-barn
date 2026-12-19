@@ -1,0 +1,313 @@
+[
+ {
+  "id": "1dg0kkxx7uf",
+  "name": "Hugo: Dex (oral) series",
+  "kind": "med",
+  "status": "in progress",
+  "planned": false,
+  "closed": false,
+  "closed_on": null,
+  "horse": "Hugo",
+  "product": "Dex (oral)",
+  "hay": false,
+  "qty": null,
+  "unit": null,
+  "when": "AM",
+  "start": "2026-12-18",
+  "end": "2027-01-01",
+  "notes": "Oral Dex (dexamethasone) taper for skin allergies, starting December 18, 2026. Dec 18 to 20: 5 tablets daily. Dec 21 to 23: 4 tablets daily. Remaining steps: Dec 24 to 26, 3 tablets daily; Dec 27 to 29, 2 tablets daily; Dec 30 to Jan 1, 1 tablet daily.",
+  "replaces": [],
+  "split": null,
+  "taper": true,
+  "doses": [
+   {
+    "id": "dex1",
+    "date": "2026-12-18",
+    "qty": 5.0,
+    "unit": "tablets",
+    "when": "AM",
+    "given": true
+   },
+   {
+    "id": "dex2",
+    "date": "2026-12-19",
+    "qty": 5.0,
+    "unit": "tablets",
+    "when": "AM",
+    "given": false
+   },
+   {
+    "id": "dex3",
+    "date": "2026-12-20",
+    "qty": 5.0,
+    "unit": "tablets",
+    "when": "AM",
+    "given": false
+   },
+   {
+    "id": "dex4",
+    "date": "2026-12-21",
+    "qty": 4.0,
+    "unit": "tablets",
+    "when": "AM",
+    "given": false
+   },
+   {
+    "id": "dex5",
+    "date": "2026-12-22",
+    "qty": 4.0,
+    "unit": "tablets",
+    "when": "AM",
+    "given": false
+   },
+   {
+    "id": "dex6",
+    "date": "2026-12-23",
+    "qty": 4.0,
+    "unit": "tablets",
+    "when": "AM",
+    "given": false
+   },
+   {
+    "id": "dex7",
+    "date": "2026-12-24",
+    "qty": 3.0,
+    "unit": "tablets",
+    "when": "AM",
+    "given": false
+   },
+   {
+    "id": "dex8",
+    "date": "2026-12-25",
+    "qty": 3.0,
+    "unit": "tablets",
+    "when": "AM",
+    "given": false
+   },
+   {
+    "id": "dex9",
+    "date": "2026-12-26",
+    "qty": 3.0,
+    "unit": "tablets",
+    "when": "AM",
+    "given": false
+   },
+   {
+    "id": "dex10",
+    "date": "2026-12-27",
+    "qty": 2.0,
+    "unit": "tablets",
+    "when": "AM",
+    "given": false
+   },
+   {
+    "id": "dex11",
+    "date": "2026-12-28",
+    "qty": 2.0,
+    "unit": "tablets",
+    "when": "AM",
+    "given": false
+   },
+   {
+    "id": "dex12",
+    "date": "2026-12-29",
+    "qty": 2.0,
+    "unit": "tablets",
+    "when": "AM",
+    "given": false
+   },
+   {
+    "id": "dex13",
+    "date": "2026-12-30",
+    "qty": 1.0,
+    "unit": "tablets",
+    "when": "AM",
+    "given": false
+   },
+   {
+    "id": "dex14",
+    "date": "2026-12-31",
+    "qty": 1.0,
+    "unit": "tablets",
+    "when": "AM",
+    "given": false
+   },
+   {
+    "id": "dex15",
+    "date": "2027-01-01",
+    "qty": 1.0,
+    "unit": "tablets",
+    "when": "AM",
+    "given": false
+   }
+  ]
+ },
+ {
+  "id": "1dg0kkxwfva",
+  "name": "Ulyssa: Cetirizine 10 tablets twice daily",
+  "kind": "med",
+  "status": "in progress",
+  "planned": false,
+  "closed": false,
+  "closed_on": null,
+  "horse": "Ulyssa",
+  "product": "Cetirizine",
+  "hay": false,
+  "qty": 20.0,
+  "unit": "tablets",
+  "when": "AM",
+  "start": "2026-12-07",
+  "end": "2026-12-20",
+  "notes": "10 tablets AM and 10 tablets PM",
+  "replaces": [],
+  "split": {
+   "AM": 10.0,
+   "PM": 10.0
+  },
+  "taper": false,
+  "doses": []
+ },
+ {
+  "id": "1dg0kkxwfv6",
+  "name": "Dahlia: Methocarbamol 30 tablets daily (15 AM + 15 PM)",
+  "kind": "med",
+  "status": "complete",
+  "planned": false,
+  "closed": true,
+  "closed_on": "2026-12-18",
+  "horse": "Dahlia",
+  "product": "Methocarbamol 500 mg",
+  "hay": false,
+  "qty": 30.0,
+  "unit": "tablets",
+  "when": "AM",
+  "start": "2026-12-03",
+  "end": "2026-12-17",
+  "notes": "",
+  "replaces": [],
+  "split": null,
+  "taper": false,
+  "doses": [
+   {
+    "id": "meth1",
+    "date": "2026-12-03",
+    "qty": null,
+    "unit": null,
+    "when": null,
+    "given": true
+   },
+   {
+    "id": "meth2",
+    "date": "2026-12-04",
+    "qty": null,
+    "unit": null,
+    "when": null,
+    "given": true
+   },
+   {
+    "id": "meth3",
+    "date": "2026-12-05",
+    "qty": null,
+    "unit": null,
+    "when": null,
+    "given": true
+   },
+   {
+    "id": "meth4",
+    "date": "2026-12-06",
+    "qty": null,
+    "unit": null,
+    "when": null,
+    "given": true
+   },
+   {
+    "id": "meth5",
+    "date": "2026-12-07",
+    "qty": null,
+    "unit": null,
+    "when": null,
+    "given": true
+   },
+   {
+    "id": "meth6",
+    "date": "2026-12-08",
+    "qty": null,
+    "unit": null,
+    "when": null,
+    "given": true
+   },
+   {
+    "id": "meth7",
+    "date": "2026-12-09",
+    "qty": null,
+    "unit": null,
+    "when": null,
+    "given": true
+   },
+   {
+    "id": "meth8",
+    "date": "2026-12-10",
+    "qty": null,
+    "unit": null,
+    "when": null,
+    "given": true
+   },
+   {
+    "id": "meth9",
+    "date": "2026-12-11",
+    "qty": null,
+    "unit": null,
+    "when": null,
+    "given": true
+   },
+   {
+    "id": "meth10",
+    "date": "2026-12-12",
+    "qty": null,
+    "unit": null,
+    "when": null,
+    "given": true
+   },
+   {
+    "id": "meth11",
+    "date": "2026-12-13",
+    "qty": null,
+    "unit": null,
+    "when": null,
+    "given": true
+   },
+   {
+    "id": "meth12",
+    "date": "2026-12-14",
+    "qty": null,
+    "unit": null,
+    "when": null,
+    "given": true
+   },
+   {
+    "id": "meth13",
+    "date": "2026-12-15",
+    "qty": null,
+    "unit": null,
+    "when": null,
+    "given": true
+   },
+   {
+    "id": "meth14",
+    "date": "2026-12-16",
+    "qty": null,
+    "unit": null,
+    "when": null,
+    "given": true
+   },
+   {
+    "id": "meth15",
+    "date": "2026-12-17",
+    "qty": null,
+    "unit": null,
+    "when": null,
+    "given": true
+   }
+  ]
+ }
+]
