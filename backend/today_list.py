@@ -36,7 +36,7 @@ import os
 import re
 import sqlite3
 from datetime import date, datetime, timedelta
-from typing import List, Optional
+from typing import List, Optional, Union
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Header, HTTPException
@@ -177,6 +177,32 @@ def _ends_label(con, it):
     return ""
 
 
+CU = "cu:"    # Today items that come straight from ClickUp dose subtasks
+
+
+def _clickup_items(con, d):
+    """Hand-given doses (Adequan shots and the like) dated day d in the Health Log.
+    They show automatically, no editor step: the dose subtask is the plan Meghann
+    already wrote. Ticks are kept here like any other item; ClickUp isn't written.
+    A dose already marked Complete in ClickUp shows as ticked."""
+    try:
+        import feed_live
+        doses = feed_live.hand_doses_on(d.isoformat())
+    except Exception:
+        return []
+    ds, out = d.isoformat(), []
+    for dose in doses:
+        iid = CU + dose["id"]
+        ticks = {t["slot"]: t for t in _ticks(con, iid, ds, ds)}
+        slot = dose["when"] or "Done"
+        tick = ticks.get(slot)
+        tk = ({"who": tick["who"], "at": tick["at"], "via": tick["via"]} if tick
+              else {"who": "ClickUp", "at": None, "via": "clickup"} if dose["given"] else None)
+        out.append({"id": iid, "horse": dose["horse"], "text": dose["name"], "note": dose["amount"],
+                    "slots": [{"slot": slot, "tick": tk}], "ends": "today only", "source": "clickup"})
+    return out
+
+
 def today_payload(d=None):
     d = d or barn_today()
     ds = d.isoformat()
@@ -197,13 +223,14 @@ def today_payload(d=None):
             ws = _week_start(d).isoformat()
             row["week"] = {"done": len({t["day"] for t in _ticks(con, it["id"], ws, ds)}), "target": it["per_week"]}
         out.append(row)
+    out += _clickup_items(con, d)
     con.close()
     return {"date": ds, "items": out, "editing": bool(approvals.PIN)}
 
 
 # ------------------------------------------------------------------ ticks
 class TickBody(BaseModel):
-    item_id: int
+    item_id: Union[int, str]
     slot: str
     who: Optional[str] = None
     via: Optional[str] = "site"
@@ -221,11 +248,23 @@ def tick(body: TickBody):
     if d > barn_today() or d < barn_today() - timedelta(days=1):
         raise HTTPException(400, "Can only tick today or yesterday")
     con = _db()
-    r = con.execute("SELECT * FROM today_items WHERE id=?", (body.item_id,)).fetchone()
-    if not r:
-        raise HTTPException(404, "No such item")
-    it = _item(r)
+    if isinstance(body.item_id, str) and body.item_id.startswith(CU):
+        cu = next((i for i in _clickup_items(con, d) if i["id"] == body.item_id), None)
+        if not cu:
+            con.close()
+            raise HTTPException(404, "No such item")
+        it = {"id": cu["id"], "slots": [s["slot"] for s in cu["slots"]]}
+    else:
+        try:
+            r = con.execute("SELECT * FROM today_items WHERE id=?", (int(body.item_id),)).fetchone()
+        except ValueError:
+            r = None
+        if not r:
+            con.close()
+            raise HTTPException(404, "No such item")
+        it = _item(r)
     if body.slot not in _slots(it):
+        con.close()
         raise HTTPException(400, "No such slot")
     ds = d.isoformat()
     existing = con.execute("SELECT id FROM today_ticks WHERE item_id=? AND day=? AND slot=? AND undone_at IS NULL",

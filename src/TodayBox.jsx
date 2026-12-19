@@ -25,7 +25,7 @@ const SLOT_CHOICES = ["AM", "Midday", "PM"];
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const PIN_KEY = "kb-today-pin";
 
-const hm = (iso) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+const hm = (iso) => !iso ? "" : new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 const getName = () => { try { return localStorage.getItem("bb-author") || ""; } catch { return ""; } };
 const setName = (n) => { try { localStorage.setItem("bb-author", n); } catch { /* private mode */ } };
 
@@ -85,6 +85,7 @@ export default function TodayBox() {
 
   const tap = (item, s) => {
     if (s.tick) {
+      if (s.tick.via === "clickup") return;   // marked Complete in ClickUp; undo it there
       if (window.confirm(`Undo ${s.tick.who ? s.tick.who + "'s" : "this"} tick for ${item.horse ? item.horse + " " : ""}${item.text} (${s.slot})?`)) {
         send("/api/today/untick", { item_id: item.id, slot: s.slot });
       }

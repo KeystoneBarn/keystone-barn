@@ -465,6 +465,37 @@ def _dose_schedule(tasks):
     return out
 
 
+def _hand_doses(tasks):
+    """Dose subtasks given by hand, not in a feed bucket: no AM/PM set, or an
+    injection/IM/IV/topical by name (Adequan, Legend ...). The Today box shows
+    the ones dated today. Each is {id, horse, name, date, amount, when, given}."""
+    out = []
+    for t in tasks:
+        date = _day(t.get("due_date") or t.get("start_date"))
+        if not date:
+            continue
+        when = _dropdown_name(t, F_AMPM)
+        name = t.get("name") or ""
+        if when and not NOT_BUCKET.search(name):
+            continue
+        horse = _horse_name(t)
+        if horse and name.lower().startswith(horse.lower() + ":"):
+            name = name[len(horse) + 1:].strip()
+        out.append({
+            "id": t.get("id"), "horse": horse, "name": name, "date": date,
+            "amount": _amount_label(_qty(t), _dropdown_name(t, F_UNIT)) or None,
+            "when": when if when in ("AM", "PM") else None,
+            "given": _status(t) in DONE_STATUSES,
+        })
+    return out
+
+
+def hand_doses_on(day):
+    """Hand-given ClickUp doses dated `day` ('YYYY-MM-DD'), from the last refresh."""
+    with FEED.lock:
+        return [d for d in FEED.hand_doses if d["date"] == day]
+
+
 def _fetch_recent_closed(session):
     """Feed and Treatment records closed in the last HISTORY_DAYS, for past weeks."""
     since = int((time.time() - HISTORY_DAYS * 86400) * 1000)
@@ -510,6 +541,7 @@ class _FeedCache:
         self.active_task_ids = set()
         self.records = []
         self.hay = []
+        self.hand_doses = []
         self.fetched_at = 0.0
         self.error = None
         self.refreshing = False
@@ -560,6 +592,7 @@ class _FeedCache:
                 subtasks = []
             doses = _given_doses(subtasks)
             schedule = _dose_schedule(subtasks)
+            hand = _hand_doses(subtasks) if subtasks else None
             for r in records:
                 r["doses"] = schedule.get(r["id"], [])
             by_horse = {}
@@ -597,6 +630,8 @@ class _FeedCache:
                 self.active_task_ids = active_task_ids
                 self.records = records
                 self.hay = hay
+                if hand is not None:          # a failed subtask fetch keeps the last list
+                    self.hand_doses = hand
                 self.fetched_at = time.time()
                 self.error = None
             log.info("feed refresh ok: %d horses, %d active tasks", len(by_horse), len(active_task_ids))
