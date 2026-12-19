@@ -33,6 +33,8 @@ import os
 import re
 import threading
 import time
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from clickup_live import (
     BASE, DATA_DIR, HTTP_TIMEOUT, IMAGE_CACHE_DIR, TOKEN,
@@ -77,6 +79,14 @@ META_COUNTS = re.compile(r"^\s*(\d+ photos?|\d+ videos?|reactions:)", re.I)
 VIDEOS = re.compile(r"(\d+) videos?", re.I)
 REACTIONS = re.compile(r"reactions:\s*(.+)$", re.I)
 MD_NOISE = re.compile(r"[*_`#>]+")
+# A dated update the filer appends to an existing Health Log entry, e.g.
+# "**Dec 18 follow-up (Dr. Erin, text):** ...". History shows each one on its own day.
+FOLLOW_UP = re.compile(
+    r"^\s*\**\s*(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2})\s+follow[- ]?up\b([^:\n]*):\**\s*",
+    re.I)
+SEPARATOR = re.compile(r"^\s*(\*\s*\*\s*\*|-{3,}|_{3,})\s*$")
+MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+BARN_TZ = ZoneInfo("America/Chicago")
 
 
 def horse_name(task):
@@ -151,6 +161,60 @@ def to_feed_post(task, photos):
         "check": "check-horse" in tags,
         "photos": photos,
     }
+
+
+def split_follow_ups(text, base_ms):
+    """Split an entry's text into (opening text, [follow-ups]). Each follow-up is
+    {"when": ms, "label": "(Dr. Erin, text)", "text": ...}, dated by its own heading
+    at noon barn time. The year comes from the entry's date (a Jan follow-up on a
+    Dec entry rolls into the next year). Anything after a * * * divider (the group
+    text the filer copies in) stays with the follow-up it came in with."""
+    base = datetime.fromtimestamp((base_ms or time.time() * 1000) / 1000, BARN_TZ)
+    opening, ups, cur = [], [], None
+    for line in (text or "").splitlines():
+        m = FOLLOW_UP.match(line)
+        if m:
+            mon = MONTHS.index(m.group(1)[:3].lower()) + 1
+            year = base.year + (1 if mon < base.month else 0)
+            try:
+                day = datetime(year, mon, int(m.group(2)), 12, tzinfo=BARN_TZ)
+            except ValueError:
+                (cur["lines"] if cur else opening).append(line)
+                continue
+            cur = {"when": int(day.timestamp() * 1000), "label": m.group(3).strip(),
+                   "lines": [line[m.end():]]}
+            ups.append(cur)
+            continue
+        if SEPARATOR.match(line) and not cur:
+            opening.append(line)
+            continue
+        (cur["lines"] if cur else opening).append(line)
+    out = []
+    for u in ups:
+        body = [l for l in u["lines"]
+                if not SEPARATOR.match(l) and not META_SOURCE.match(l) and not META_BY.match(l)]
+        out.append({"when": u["when"], "label": u["label"], "text": "\n".join(body)})
+    return "\n".join(opening), out
+
+
+def to_log_posts(task, source):
+    """A Health/Training Log entry as History posts: the entry on its own date,
+    plus one post per dated follow-up on the day it came in."""
+    p = to_log_post(task, source)
+    if not p or source != "health":
+        return [p] if p else []
+    opening, ups = split_follow_ups(task.get("text_content") or "", p["when"])
+    if not ups:
+        return [p]
+    p["text"] = _plain(opening)
+    posts = [p]
+    for u in ups:
+        if u["when"] <= p["when"]:
+            continue
+        posts.append({**p, "id": f"{p['id']}@{u['when']}", "task_id": p["id"],
+                      "when": u["when"], "title": f"{p['title']}: follow-up" + (f" ({u['label'].strip('() ')})" if u["label"].strip("() ") else ""),
+                      "text": _plain(u["text"]), "follow_up": u["label"]})
+    return posts
 
 
 def to_log_post(task, source):
@@ -299,9 +363,9 @@ class _HistoryCache:
             for list_id, source in ((HEALTH_LIST_ID, "health"), (TRAINING_LIST_ID, "training")):
                 try:
                     for t in _fetch(session, list_id, since):
-                        p = to_log_post(t, source)
-                        if p and since <= p["when"] <= time.time() * 1000 + 86400000:
-                            posts.append(p)
+                        for p in to_log_posts(t, source):
+                            if since <= p["when"] <= time.time() * 1000 + 86400000:
+                                posts.append(p)
                 except Exception as exc:          # one list down shouldn't blank the feed
                     log.warning("history: %s list failed: %s", source, exc)
             posts.sort(key=lambda p: p["when"], reverse=True)
@@ -358,11 +422,12 @@ def set_post_tag(task_id, tag, on):
     """Change one post's ClickUp tags in the cache right away (ClickUp itself is
     written by tag_list), so the next /api/history shows it without a refresh."""
     with HISTORY.lock:
-        for p in HISTORY.posts:
-            if p["id"] == task_id:
+        hit = False
+        for p in HISTORY.posts:              # an entry and its follow-ups share one task
+            if p.get("task_id", p["id"]) == task_id:
                 tags = [t for t in (p.get("ctags") or []) if t.lower() != tag]
                 if on:
                     tags.append(tag)
                 p["ctags"] = tags
-                return True
-    return False
+                hit = True
+    return hit

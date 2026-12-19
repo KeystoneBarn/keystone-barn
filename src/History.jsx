@@ -47,7 +47,7 @@ function useHistory() {
       .catch((e) => alive && setState({ loading: false, posts: [], live: false, error: String(e.message || e), tagList: [] }));
     return () => { alive = false; };
   }, []);
-  const setPostTags = (id, tags) => setState((s) => ({ ...s, posts: s.posts.map((p) => (p.id === id ? { ...p, tags } : p)) }));
+  const setPostTags = (id, tags) => setState((s) => ({ ...s, posts: s.posts.map((p) => ((p.task_id || p.id) === id ? { ...p, tags } : p)) }));
   const setTagList = (tagList) => setState((s) => ({ ...s, tagList }));
   return { ...state, setPostTags, setTagList };
 }
@@ -87,9 +87,9 @@ function TagPicker({ p, onClose }) {
     const on = !p.tags.includes(t);
     setBusy(t); setErr("");
     try {
-      const r = await fetch(API + "/api/history/tag", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: p.id, tag: t, on }) });
+      const r = await fetch(API + "/api/history/tag", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: p.task_id || p.id, tag: t, on }) });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || "Didn't save. Try again.");
-      ctx.setPostTags(p.id, on ? [...p.tags, t] : p.tags.filter((x) => x !== t));
+      ctx.setPostTags(p.task_id || p.id, on ? [...p.tags, t] : p.tags.filter((x) => x !== t));
     } catch (e) { setErr(e.message); }
     setBusy("");
   };
