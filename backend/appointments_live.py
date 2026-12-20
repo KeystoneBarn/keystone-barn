@@ -38,6 +38,11 @@ from feed_live import F_ANIMAL, F_NOTE_TYPE, HEALTH_LIST_ID
 log = logging.getLogger("appointments_live")
 
 APPT_OPTION = "6bf95eed-90e6-401c-a14b-484a7fdcc7f7"   # 📋 Animal Note Type = 🏥Appointment
+# "Brief status" dropdown (Draft / Approved). Meghann approves each brief
+# before staff or vendors see it (2026-12-19): a Draft brief stays hidden.
+# Blank (older appointments) shows as before.
+F_BRIEF_STATUS = "09587c7c-0538-42f9-9a9e-235cbb1e622a"
+DRAFT_NOTE = "The brief for this visit is still being prepared. Check back soon."
 APPT_DAYS_BACK = int(os.environ.get("APPT_DAYS_BACK", "60"))
 APPT_DAYS_AHEAD = int(os.environ.get("APPT_DAYS_AHEAD", "60"))
 REFRESH_SECONDS = 300
@@ -368,8 +373,11 @@ class _Appts:
         if str((t.get("list") or {}).get("id")) != str(HEALTH_LIST_ID) or not t.get("due_date"):
             return None
         md = t.get("markdown_description") or t.get("description") or ""
+        draft = (_dropdown_name(t, F_BRIEF_STATUS) or "").strip().lower() == "draft"
+        if draft:
+            md = DRAFT_NOTE
         parsed = parse_description(md)
-        media = _media(t, None)
+        media = [] if draft else _media(t, None)
         for ref in list(dict.fromkeys(TASK_REF.findall(md)))[:MAX_LINKED]:
             if ref == task_id:
                 continue

@@ -1116,6 +1116,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
   font-size: 10.5px; letter-spacing: 0.1em;
 }
 .bb-item { padding: 3px 0; font-size: 16px; line-height: 1.45; }
+.bb-item-link { display: block; color: inherit; text-decoration: none; cursor: pointer; }
+.bb-item-link:hover span, .bb-item-link:active span { text-decoration: underline; }
+.bb-open { margin-left: 6px; font-size: 13px; font-weight: 700; color: #1f5fbf; white-space: nowrap; }
 
 .bb-watch-item {
   display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;

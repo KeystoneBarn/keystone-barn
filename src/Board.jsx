@@ -277,8 +277,12 @@ export default function Board({ onBlankets }) {
                 const kind = apptKind(it);
                 const horses = it.horses?.length ? it.horses : it.horse ? [it.horse] : [];
                 const chipRow = horses.length > 1 || (kind && horses.length > 0);
+                // Appointments open their visit page (the brief Brain wrote).
+                const isAppt = /appointment/i.test(it.type || "");
+                const Tag = isAppt ? "a" : "div";
                 return (
-                  <div key={it.id} className="bb-item">
+                  <Tag key={it.id} className={"bb-item" + (isAppt ? " bb-item-link" : "")}
+                    {...(isAppt ? { href: `#vet/appt-${it.id}` } : {})}>
                     {kind ? <Kind kind={kind} /> : !chipRow && <Horse name={horses[0]} />}
                     <span>{kind ? apptTitle(it.title).replace(/^experiment\s+(\w)/i, (_, c) => c.toUpperCase()) : it.title}</span>
                     {chipRow && (
@@ -286,7 +290,8 @@ export default function Board({ onBlankets }) {
                         {horses.map((h) => <Horse key={h} name={h} />)}
                       </div>
                     )}
-                  </div>
+                    {isAppt && <span className="bb-open">Brief ›</span>}
+                  </Tag>
                 );
               })}
             </div>
