@@ -37,19 +37,23 @@ const dayLabel = (ms) => {
 const timeLabel = (ms) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const color = (horse) => (horse && HORSE_COLOR[horse]) || "#5B6236";
 
+const fetchHistory = () => fetch(API + "/api/history")
+  .then((r) => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))));
+
 function useHistory() {
   const [state, setState] = useState({ loading: true, posts: [], live: false, error: null, tagList: [] });
   useEffect(() => {
     let alive = true;
-    fetch(API + "/api/history")
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
+    fetchHistory()
       .then((d) => alive && setState({ loading: false, posts: d.posts || [], live: !!d.live, error: d.error, tagList: d.tag_list || [] }))
       .catch((e) => alive && setState({ loading: false, posts: [], live: false, error: String(e.message || e), tagList: [] }));
     return () => { alive = false; };
   }, []);
+  // Tagging a horse can also settle "which horse?", so pick up the new name after a tag.
+  const reload = () => fetchHistory().then((d) => d.posts && setState((s) => ({ ...s, posts: d.posts }))).catch(() => {});
   const setPostTags = (id, tags) => setState((s) => ({ ...s, posts: s.posts.map((p) => ((p.task_id || p.id) === id ? { ...p, tags } : p)) }));
   const setTagList = (tagList) => setState((s) => ({ ...s, tagList }));
-  return { ...state, setPostTags, setTagList };
+  return { ...state, setPostTags, setTagList, reload };
 }
 
 // No horse on the post = the whole barn: show the barn logo, not a letter.
@@ -90,6 +94,7 @@ function TagPicker({ p, onClose }) {
       const r = await fetch(API + "/api/history/tag", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: p.task_id || p.id, tag: t, on }) });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || "Didn't save. Try again.");
       ctx.setPostTags(p.task_id || p.id, on ? [...p.tags, t] : p.tags.filter((x) => x !== t));
+      if (HORSE_BY_TAG[t]) ctx.reload();
     } catch (e) { setErr(e.message); }
     setBusy("");
   };
@@ -268,7 +273,7 @@ function Lightbox({ photos, index, onClose }) {
 const VIEWS = [["feed", "Feed"], ["calendar", "Calendar"], ["search", "Search"]];
 
 export default function History() {
-  const { loading, posts, live, error, tagList, setPostTags, setTagList } = useHistory();
+  const { loading, posts, live, error, tagList, setPostTags, setTagList, reload } = useHistory();
   const [tag, setTag] = useState(null);
   const [view, setView] = useState("feed");
   const [horse, setHorse] = useState(null);
@@ -293,7 +298,7 @@ export default function History() {
   const onPhoto = (photos, index) => setBox({ photos, index });
 
   return (
-    <TagCtx.Provider value={{ tagList, setPostTags, setTagList, showTag }}>
+    <TagCtx.Provider value={{ tagList, setPostTags, setTagList, reload, showTag }}>
     <div className="hi-wrap">
       <div className="hi-top">
         <h2 className="hi-h">History</h2>

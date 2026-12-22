@@ -73,6 +73,15 @@ NOTE_TAG = {
     "💃 Show": "ride",
 }
 
+# Planned work: while one of these is still "to do" it hasn't happened, so it
+# isn't history yet. It appears once it's marked Complete in ClickUp.
+PLAN_NOTE_TYPES = {"💊Treatment", "💉Injection", "🏥Appointment", "🧲Farrier",
+                   "🪱Dewormer", "💉Vaccination"}
+DONE = ("complete", "completed", "closed", "done")
+PLAN_LEAD = re.compile(r"^\s*Planned(?: final)?(?: (AM|PM))?(?: dose)?:\s*", re.I)
+PLAN_NOISE = re.compile(r"\s*(?:Not a record of administration|Mark complete (?:when both are given|once administered))\.", re.I)
+WHICH_HORSE = re.compile(r"\s*:?\s*which horse\?\s*$", re.I)
+
 REPLY = re.compile(r"^\s*↳\s*(.+?):\s*(.*)$")
 META_BY = re.compile(r"^\s*by:\s*(.+)$", re.I)
 META_SOURCE = re.compile(r"^\s*source:\s*", re.I)
@@ -198,6 +207,13 @@ def split_follow_ups(text, base_ms):
     return "\n".join(opening), out
 
 
+def _not_ahead(ms):
+    """Follow-ups are stamped noon; one filed this morning shows now, not at noon."""
+    now = time.time() * 1000
+    day = lambda v: datetime.fromtimestamp(v / 1000, BARN_TZ).date()
+    return int(now) if ms > now and day(ms) == day(now) else ms
+
+
 def to_log_posts(task, source):
     """A Health/Training Log entry as History posts: the entry on its own date,
     plus one post per dated follow-up on the day it came in."""
@@ -213,18 +229,34 @@ def to_log_posts(task, source):
         if u["when"] <= p["when"]:
             continue
         posts.append({**p, "id": f"{p['id']}@{u['when']}", "task_id": p["id"],
-                      "when": u["when"], "title": f"{p['title']}: follow-up" + (f" ({u['label'].strip('() ')})" if u["label"].strip("() ") else ""),
+                      "when": _not_ahead(u["when"]), "title": f"{p['title']}: follow-up" + (f" ({u['label'].strip('() ')})" if u["label"].strip("() ") else ""),
                       "text": _plain(u["text"]), "follow_up": u["label"]})
     return posts
+
+
+def _state(task):
+    st = task.get("status")
+    return ((st.get("status") if isinstance(st, dict) else st) or "").strip().lower()
+
+
+def _given_text(text):
+    """A dose marked Complete was given; drop the planning words it was made with."""
+    text = PLAN_NOISE.sub("", text or "")
+    return PLAN_LEAD.sub(lambda m: f"Given{' ' + m.group(1).upper() if m.group(1) else ''}: ", text)
 
 
 def to_log_post(task, source):
     note = _dropdown_name(task, F_NOTE_TYPE)
     if note in SKIP_NOTE_TYPES:
         return None
+    if source == "health" and note in PLAN_NOTE_TYPES and _state(task) == "to do":
+        return None
     horse = horse_name(task)
     if source == "health" and not horse:
         return None
+    text = task.get("text_content") or ""
+    if note in ("💊Treatment", "💉Injection") and _state(task) in DONE:
+        text = _given_text(text)
     tags = [NOTE_TAG.get(note, "health")] if source == "health" else ["ride"]
     title = task.get("name") or ""
     if horse and title.lower().startswith(horse.lower() + ":"):
@@ -235,7 +267,7 @@ def to_log_post(task, source):
         "when": _when(task),
         "horse": horse,
         "title": title,
-        "text": _plain(task.get("text_content") or ""),
+        "text": _plain(text),
         "replies": [],
         "by": None,
         "videos": 0,
@@ -381,7 +413,7 @@ class _HistoryCache:
                     if full:
                         by_task.update({k: v for k, v in self.by_task.items()
                                         if v and v[0]["source"] == source})
-            limit = now * 1000 + 86400000
+            limit = now * 1000          # nothing dated later than now: this is history
             posts = [p for ps in by_task.values() for p in ps if window <= p["when"] <= limit]
             posts.sort(key=lambda p: p["when"], reverse=True)
             with self.lock:
@@ -413,6 +445,9 @@ def start():
     threading.Thread(target=HISTORY.loop, name="history-live-refresh", daemon=True).start()
 
 
+HORSE_LABEL = {"denozzo": "DeNozzo"}
+
+
 def history_payload():
     """Posts with their tags: the list's own tag (log posts) plus any ClickUp tag
     that's on the barn's fixed tag list. Tags outside the list stay in ClickUp
@@ -429,6 +464,12 @@ def history_payload():
             if t in allowed and t not in seen:
                 seen.append(t)
         q["tags"] = seen
+        # "Not sure which horse" is answered once someone tags exactly one horse.
+        named = [t for t in seen if t in tag_list.HORSES]
+        if q.get("check") and not q.get("horse") and len(named) == 1:
+            q["horse"] = HORSE_LABEL.get(named[0], named[0].capitalize())
+            q["title"] = WHICH_HORSE.sub("", q["title"])
+            q["check"] = False
         q.pop("ctags", None)
         out.append(q)
     snap["posts"] = out
