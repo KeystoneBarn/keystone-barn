@@ -282,7 +282,7 @@ export default function Board({ onBlankets }) {
                 const Tag = isAppt ? "a" : "div";
                 return (
                   <Tag key={it.id} className={"bb-item" + (isAppt ? " bb-item-link" : "")}
-                    {...(isAppt ? { href: `#vet/appt-${it.id}` } : {})}>
+                    {...(isAppt ? { href: `#visits/appt-${it.id}` } : {})}>
                     {kind ? <Kind kind={kind} /> : !chipRow && <Horse name={horses[0]} />}
                     <span>{kind ? apptTitle(it.title).replace(/^experiment\s+(\w)/i, (_, c) => c.toUpperCase()) : it.title}</span>
                     {chipRow && (

@@ -1,5 +1,5 @@
 """
-Live vet-visit agenda for the Vet tab, read from the ClickUp doc Brain writes
+Live vet-visit agenda for the Visits tab, read from the ClickUp doc Brain writes
 before each visit.
 
 Her habit (since 2026-12-03): before a vet visit she talks it through with

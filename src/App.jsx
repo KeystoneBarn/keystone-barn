@@ -48,11 +48,11 @@ import History from "./History";
 // Tab badges are counted from the same live data each tab shows, so they
 // can't drift from what's on the tab.
 const buildTabs = ({ products, herd, tack, experiments }) => [
+  { id: "visits", label: "Visits", icon: "📋" },
   { id: "history", label: "History", icon: "📖" },
   { id: "blankets", label: "Blankets", icon: "🧥" },
   { id: "experiments", label: "Experiments", count: experiments, icon: "🧪" },
   { id: "care", label: "Care", icon: "🩺" },
-  { id: "vet", label: "Vet", icon: "🏥" },
   { id: "horses", label: "Horses", count: herd, icon: "🐎" },
   { id: "buckets", label: "Feed Buckets", count: herd, icon: "🪣" },
   { id: "paddocks", label: "Paddocks", count: herd, icon: "📍" },
@@ -90,9 +90,10 @@ function useNavHidden() {
 
 // The open tab lives in the address (#care/weight), so a copied link opens
 // the same spot. The home-screen app has no address bar, hence CopyLink.
-const TAB_IDS = ["board", "history", "blankets", "products", "horses", "buckets", "tack", "experiments", "paddocks", "therapies", "care", "vet"];
+const TAB_IDS = ["board", "history", "blankets", "products", "horses", "buckets", "tack", "experiments", "paddocks", "therapies", "care", "visits"];
 const tabFromHash = () => {
-  const t = window.location.hash.replace(/^#/, "").split("/")[0];
+  let t = window.location.hash.replace(/^#/, "").split("/")[0];
+  if (t === "vet") t = "visits"; // the tab's old name; links already texted out still work
   return TAB_IDS.includes(t) ? t : "board";
 };
 
@@ -120,8 +121,7 @@ function CopyLink() {
 export default function App() {
   const [tab, setTab] = useState(tabFromHash);
   useEffect(() => {
-    const cur = window.location.hash.replace(/^#/, "").split("/")[0];
-    if (cur !== tab) window.history.replaceState(null, "", tab === "board" ? window.location.pathname : "#" + tab);
+    if (tabFromHash() !== tab) window.history.replaceState(null, "", tab === "board" ? window.location.pathname : "#" + tab);
   }, [tab]);
   useEffect(() => {
     const onHash = () => setTab(tabFromHash());
@@ -215,7 +215,7 @@ export default function App() {
           </>
         )}
         {tab === "care" && <Care />}
-        {tab === "vet" && <Vet />}
+        {tab === "visits" && <Vet />}
       </main>
 
       <footer className="foot">

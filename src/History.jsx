@@ -9,7 +9,8 @@
 
   Posts come from /api/history (backend/history_live.py): the 📰 Barn Feed list
   (filed from the Fjord Team group text by the barn-feed-filer task on
-  Meghann's Mac) plus the Health Log and Training Log. Nothing here writes.
+  Meghann's Mac), the Health Log, the Training Log, and finished visits from the
+  Visits tab. Nothing here writes.
 */
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { HORSE_COLOR } from "./data";
@@ -20,7 +21,7 @@ const API = (typeof import.meta !== "undefined" && import.meta.env && import.met
   ? "http://localhost:8000"
   : "";
 
-const SOURCE_LABEL = { feed: "Group text", health: "Health Log", training: "Training Log" };
+const SOURCE_LABEL = { feed: "Group text", health: "Health Log", training: "Training Log", visit: "Visit" };
 const DAY_MS = 86400000;
 
 const dayKey = (ms) => {
@@ -34,7 +35,11 @@ const dayLabel = (ms) => {
   if (k === dayKey(Date.now() - DAY_MS)) return "Yesterday";
   return new Date(ms).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
 };
-const timeLabel = (ms) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+// ClickUp stores a date with no time as exactly 4:00 AM; that's not a real time, so show none.
+const timeLabel = (ms) => {
+  const t = new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  return /^4:00\sAM$/.test(t) ? "" : t;
+};
 const color = (horse) => (horse && HORSE_COLOR[horse]) || "#5B6236";
 
 const fetchHistory = () => fetch(API + "/api/history")
@@ -149,9 +154,9 @@ function Post({ p, q, onPhoto }) {
       <header className="hi-post-head">
         <Avatar horse={p.horse} />
         <div className="hi-post-who">
-          <div className="hi-post-title"><Highlight text={p.horse && !p.title.startsWith(p.horse) ? `${p.horse} · ${p.title}` : p.title} q={q} /></div>
+          <div className="hi-post-title"><Highlight text={p.horse && !p.title.includes(p.horse) ? `${p.horse} · ${p.title}` : p.title} q={q} /></div>
           <div className="hi-post-meta">
-            {timeLabel(p.when)}{p.by ? ` · ${p.by}` : ""} · {SOURCE_LABEL[p.source] || p.source}
+            {[timeLabel(p.when), p.by, SOURCE_LABEL[p.source] || p.source].filter(Boolean).join(" · ")}
           </div>
         </div>
       </header>
@@ -173,6 +178,7 @@ function Post({ p, q, onPhoto }) {
           ))}
         </div>
       )}
+      {p.visit && <a className="hi-visit" href={`#visits/${p.visit}`}>Open visit ›</a>}
       {p.check && <p className="hi-check">Not sure which horse. Meghann will check.</p>}
       <footer className="hi-foot">
         {p.tags.map((t) => <TagChip key={t} t={t} onClick={() => ctx.showTag(t)} />)}

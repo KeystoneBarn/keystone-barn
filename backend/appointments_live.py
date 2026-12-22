@@ -1,12 +1,12 @@
 """
-Appointment pages for the Vet tab: one page per 🏥Appointment task.
+Appointment pages for the Visits tab: one page per 🏥Appointment task.
 
 Meghann's process (2026-12-08): every appointment (vet, ER vet, farrier,
 chiro, saddle fitter…) is a task in the "🐴 Horse Health Log" with Note Type
 🏥Appointment. She works the prep through with Brain (in a Brain artifact,
 which the API can't read), and when it's right Brain writes the final version
 into the appointment task's DESCRIPTION. The site turns that description into
-the visit page at #vet/appt-<task id>:
+the visit page at #visits/appt-<task id>:
 
     ## Heading                 -> a card
     - [ ] Question?            -> a checklist item (tick + notes, saved on the site)
@@ -343,7 +343,7 @@ class _Appts:
                 by_id[t["id"]] = t
                 d = _day(t["due_date"])
                 visits.append({"list_id": f"appt-{t['id']}", "title": f"{d:%b} {d.day} · {t['name']}",
-                               "date": d.strftime("%Y-%m-%d"), "task_id": t["id"]})
+                               "date": d.strftime("%Y-%m-%d"), "at": int(t["due_date"]), "task_id": t["id"]})
             with self.lock:
                 self.visits, self.tasks, self.error = visits, by_id, None
             log.info("appointments refresh ok: %d", len(visits))

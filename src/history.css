@@ -42,6 +42,7 @@
 .hi-more { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,0.45); color: #fff; font-size: 22px; font-weight: 800; }
 
 .hi-text { margin: 0; padding: 10px 14px 0; font-size: 16px; line-height: 1.5; white-space: pre-line; }
+.hi-visit { display: inline-block; margin: 8px 14px 0; font-size: 15px; font-weight: 700; color: #1f5fbf; text-decoration: none; }
 .hi-replies { margin: 10px 14px 0; border-left: 3px solid var(--rule); padding-left: 10px; display: flex; flex-direction: column; gap: 6px; }
 .hi-replies p { margin: 0; font-size: 15px; line-height: 1.4; }
 .hi-check { margin: 10px 14px 0; font-size: 14px; font-weight: 600; color: var(--iodine); }

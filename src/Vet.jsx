@@ -1,6 +1,8 @@
 /*
-  Vet tab: vet-visit checklists, newest first, each with its own link
-  (#vet/<list id>) so one visit can be texted to the vet.
+  Visits tab (was "Vet"): vet, farrier, chiro and other provider visits, each
+  with its own link (#visits/<list id>; old #vet/ links still open) so one visit
+  can be texted to the provider. Finished visits also show in History
+  (backend/history_live.py to_visit_posts) with a link back here.
 
   Visits (/api/vet → visits):
   * Brain's vet docs in the ClickUp Health Log (backend/vet_live.py), list id
@@ -27,6 +29,8 @@ const WHO_KEY = "kb-checklist-who"; // same key as the standalone checklist page
 const GENERAL = "_general";
 
 const fmt = (ts) => new Date(ts * 1000).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
+// Soonest first; two visits on one day go by their time.
+const soonest = (a, b) => (a.date || "").localeCompare(b.date || "") || (a.at || 0) - (b.at || 0);
 const visitFromHash = () => decodeURIComponent(window.location.hash.replace(/^#/, "").split("/")[1] || "");
 
 // "**Mickey** · Norwegian Fjord" -> Mickey in bold
@@ -356,6 +360,7 @@ export default function Vet() {
   const [listId, setListId] = useState(visitFromHash);
   const [state, setState] = useState(null); // { list, people, checks, notes }
   const [failed, setFailed] = useState(false);
+  const [missing, setMissing] = useState(false); // the link's visit doesn't exist
   const [me, setMe] = useState(() => { try { return localStorage.getItem(WHO_KEY); } catch { return null; } });
   const [err, setErr] = useState("");
   const [open, setOpen] = useState(() => new Set());
@@ -384,18 +389,19 @@ export default function Vet() {
   // No visit in the link (or an unknown one): open the newest.
   useEffect(() => {
     if (!visits) return;
-    if (!listId || (!visits.some((v) => v.list_id === listId) && !state)) {
+    // Older visits (linked from History) aren't in the list but still open.
+    if (!listId || (missing && !state)) {
       const today = todayStr();
-      const up = visits.filter((v) => (v.date || "") >= today).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+      const up = visits.filter((v) => (v.date || "") >= today).sort(soonest);
       const first = (up[0] || visits[0]).list_id;
       if (!listId || listId !== first) setListId(first);
     }
-  }, [visits, listId, state]);
+  }, [visits, listId, state, missing]);
 
   // Keep the visit in the address so the link opens straight to it.
   useEffect(() => {
     if (listId && visitFromHash() !== listId) {
-      window.history.replaceState(null, "", "#vet/" + encodeURIComponent(listId));
+      window.history.replaceState(null, "", "#visits/" + encodeURIComponent(listId));
     }
   }, [listId]);
 
@@ -404,7 +410,7 @@ export default function Vet() {
   const loadState = useCallback(() => {
     if (!base) return Promise.resolve();
     return fetch(base, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => { if (r.status === 404) setMissing(true); return r.ok ? r.json() : null; })
       .then((d) => { if (d) setState(d); })
       .catch(() => {});
   }, [base]);
@@ -413,6 +419,7 @@ export default function Vet() {
   useEffect(() => {
     if (!base) return undefined;
     setState(null);
+    setMissing(false);
     setOpen(new Set());
     loadState();
     const id = setInterval(() => { if (!document.hidden && document.activeElement?.tagName !== "TEXTAREA") loadState(); }, 5000);
@@ -454,7 +461,7 @@ export default function Vet() {
     } catch (e) { setErr(e.message); }
   };
   const share = async () => {
-    const url = `${window.location.origin}/#vet/${encodeURIComponent(listId)}`;
+    const url = `${window.location.origin}/#visits/${encodeURIComponent(listId)}`;
     try {
       if (navigator.share) await navigator.share({ title: state?.list?.title, url });
       else { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2500); }
@@ -484,7 +491,7 @@ export default function Vet() {
         <p className="hx-empty">
           {failed
             ? "No appointments right now. Each 🏥Appointment task in the Horse Health Log gets a page here; its description is the agenda."
-            : "Loading the vet visit…"}
+            : "Loading the visit…"}
         </p>
       </div>
     );
@@ -601,7 +608,7 @@ export default function Vet() {
         // Upcoming = today or later (by the appointment's day, not its ClickUp
         // status), soonest first. Past ones hide behind a toggle, newest first.
         const today = todayStr();
-        const up = visits.filter((v) => (v.date || "") >= today).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+        const up = visits.filter((v) => (v.date || "") >= today).sort(soonest);
         const past = visits.filter((v) => (v.date || "") < today);
         const onPast = past.some((v) => v.list_id === listId);
         const shown = showPast || onPast ? [...up, ...past] : up;
@@ -638,7 +645,7 @@ export default function Vet() {
 
       <div className="vt-status">
         <span>● {done} of {all.length} done</span>
-        <button className="vt-share" onClick={share}>{copied ? "Link copied" : "Share link for the vet"}</button>
+        <button className="vt-share" onClick={share}>{copied ? "Link copied" : "Share this visit"}</button>
       </div>
 
       <div className="vt-who" data-needed={who ? "0" : "1"}>

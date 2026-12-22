@@ -18,6 +18,11 @@ timeline without ever opening ClickUp. Three lists already hold the history:
   already keep. Profiles and feed/hay setup records are not history and are
   left out.
 
+* Visits: 🏥Appointment entries in the Health Log (vet, farrier, chiro, saddle
+  fitter). The Visits tab holds the brief beforehand; once the appointment is
+  marked Complete it also shows here as a short card on the day of the visit:
+  the horses, the findings, and a link to the full page (to_visit_posts).
+
 Photos come only from Barn Feed posts. Attachment lists are only on the
 per-task endpoint, so they are looked up once per task and cached on the
 persistent disk (CLICKUP images are never hotlinked: their URLs expire). Posts
@@ -234,6 +239,117 @@ def to_log_posts(task, source):
     return posts
 
 
+APPT_NOTE = "🏥Appointment"
+APPT_OPTION = "6bf95eed-90e6-401c-a14b-484a7fdcc7f7"
+F_BRIEF_STATUS = "09587c7c-0538-42f9-9a9e-235cbb1e622a"
+MD_HEAD = re.compile(r"^\s{0,3}#{1,4}\s+(.+?)\s*#*\s*$")
+MD_CHECK = re.compile(r"^\s*(?:[*\-+]\s+)?\[[ xX]\]")
+MD_BULLET = re.compile(r"^\s*[*\-+]\s+")
+MD_PAREN_LINK = re.compile(r"\s*\(\s*\[[^\]]*\]\([^)]*\)\s*\)")
+MD_LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
+BARE_URL = re.compile(r"\(?https?://\S+\)?")
+# Sections of a visit's description that say what happened. Everything else is
+# prep (symptoms so far, questions, what was planned) and stays on the Visits tab.
+FOUND = re.compile(r"^(findings?|exam|outcome|results?|diagnosis|assessment|services|work done|treatment|"
+                   r"what (happened|was done|we (did|found))|visit (notes|summary|findings))\b", re.I)
+NOT_FOUND = re.compile(r"\b(planned|scheduled|questions?|to ask|history|timeline|before)\b", re.I)
+RECAP = re.compile(r"^\W*recap\b", re.I)      # a texted recap pasted in with no headings
+HORSES_SEEN = re.compile(r"^horses? seen\b", re.I)
+HORSES_DUE = re.compile(r"^horses? scheduled\b", re.I)
+
+
+def _md_line(line):
+    line = MD_PAREN_LINK.sub("", line)
+    line = MD_LINK.sub(lambda m: "" if m.group(1).startswith("http") else m.group(1), line)
+    line = re.sub(r"\b(\w+): \1:", r"\1:", line)      # "Hugo: Hugo: Front hoof X-rays"
+    line = BARE_URL.sub("", line).replace("\\", "")
+    if MD_BULLET.match(line):
+        line = "• " + MD_BULLET.sub("", line)
+    return re.sub(r"[ \t]+", " ", line).strip()
+
+
+def _sections(md):
+    out = [("", [])]
+    for line in (md or "").splitlines():
+        h = MD_HEAD.match(line)
+        if h:
+            out.append((MD_NOISE.sub("", h.group(1)).strip(), []))
+        else:
+            out[-1][1].append(line)
+    return out
+
+
+def _horses_in(text):
+    import tag_list
+    low = (text or "").lower()
+    return [h for h in tag_list.HORSES if re.search(rf"\b{h}\b", low)]
+
+
+def visit_horses(task, sections):
+    """Who the visit was for: the "Horses seen" list if there is one, otherwise the
+    Animal field, the title and the "Horses scheduled" list. Only the first
+    sentence of a list counts; later ones often name horses seen another day."""
+    def listed(pattern):
+        for name, lines in sections:
+            if pattern.match(name):
+                text = " ".join(l for l in lines if l.strip())
+                return _horses_in(re.split(r"[.\n]\s", text + " ", maxsplit=1)[0])
+        return []
+    seen = listed(HORSES_SEEN)
+    if seen:
+        return seen
+    field = (horse_name(task) or "").lower()
+    found = ([field] if field else []) + _horses_in(task.get("name")) + listed(HORSES_DUE)
+    if not found:          # "ER veterinary visit for Avelin on…", or a recap with a line per horse
+        intro = [l.strip() for l in sections[0][1] if l.strip()] if sections else []
+        found = _horses_in(re.split(r"[.]\s", intro[0] + " ", maxsplit=1)[0]) if intro else []
+        for l in intro[1:]:
+            found += _horses_in(MD_NOISE.sub("", l).split(" ", 1)[0])
+    return list(dict.fromkeys(found))
+
+
+def to_visit_posts(task):
+    """A finished 🏥Appointment as a short History card, plus dated follow-ups."""
+    if _dropdown_name(task, F_NOTE_TYPE) != APPT_NOTE or _state(task) not in DONE:
+        return []
+    if not task.get("due_date"):          # an invoice filed as an appointment, not a visit
+        return []
+    when = int(task["due_date"])          # same day the Visits tab uses
+    md = task.get("markdown_description") or ""
+    draft = (_dropdown_name(task, F_BRIEF_STATUS) or "").strip().lower() == "draft"
+    opening, ups = ("", []) if draft else split_follow_ups(md, when)
+    horses = visit_horses(task, _sections(opening or md))
+    found = []
+    for name, lines in _sections(opening):
+        if FOUND.match(name) and not NOT_FOUND.search(name):
+            found += [t for t in (_md_line(l) for l in lines if not MD_CHECK.match(l)) if t]
+    if not found:
+        intro = _sections(opening)[0][1]
+        at = next((i for i, l in enumerate(intro) if RECAP.match(l)), None)
+        if at is not None:
+            found = [t for t in map(_md_line, intro[at + 1:]) if t]
+    title = task.get("name") or "Visit"
+    head = title.lower()
+    tags = [t for t in ("vet", "farrier") if head.startswith(t)] or (["health"] if head.startswith("chiro") else [])
+    post = {
+        "id": task.get("id"), "source": "visit", "when": when,
+        "horse": HORSE_LABEL.get(horses[0], horses[0].capitalize()) if len(horses) == 1 else None,
+        "title": title, "text": _plain("\n".join(found), 600),
+        "replies": [], "by": None, "videos": 0, "reactions": "",
+        "tags": tags + horses, "ctags": _tags(task), "note": APPT_NOTE,
+        "check": False, "photos": [], "visit": f"appt-{task.get('id')}",
+    }
+    posts = [post]
+    for u in ups:
+        if u["when"] > when:
+            label = u["label"].strip("() ")
+            posts.append({**post, "id": f"{post['id']}@{u['when']}", "task_id": post["id"],
+                          "when": _not_ahead(u["when"]), "follow_up": u["label"],
+                          "title": f"{title}: follow-up" + (f" ({label})" if label else ""),
+                          "text": _plain("\n".join(filter(None, map(_md_line, u["text"].splitlines()))))})
+    return posts
+
+
 def _state(task):
     st = task.get("status")
     return ((st.get("status") if isinstance(st, dict) else st) or "").strip().lower()
@@ -349,7 +465,7 @@ def _photos(session, task, index, budget):
 
 
 # ---------------------------------------------------------------- fetch
-def _fetch(session, list_id, since_ms):
+def _fetch(session, list_id, since_ms, **extra):
     """Yield tasks a page at a time, so a page is turned into posts and let go
     before the next one is read (instead of holding the whole list at once)."""
     page = 0
@@ -357,7 +473,7 @@ def _fetch(session, list_id, since_ms):
         r = session.get(
             f"{BASE}/list/{list_id}/task",
             params={"include_closed": "true", "subtasks": "true", "page": page,
-                    "date_updated_gt": since_ms, "order_by": "created", "reverse": "true"},
+                    "date_updated_gt": since_ms, "order_by": "created", "reverse": "true", **extra},
             timeout=HTTP_TIMEOUT,
         )
         r.raise_for_status()
@@ -407,12 +523,24 @@ class _HistoryCache:
             for list_id, source in ((HEALTH_LIST_ID, "health"), (TRAINING_LIST_ID, "training")):
                 try:
                     for t in _fetch(session, list_id, since):
+                        if source == "health" and _dropdown_name(t, F_NOTE_TYPE) == APPT_NOTE:
+                            continue                   # visits have their own fetch below
                         by_task[t["id"]] = to_log_posts(t, source)
                 except Exception as exc:          # one list down shouldn't blank the feed
                     log.warning("history: %s list failed: %s", source, exc)
                     if full:
                         by_task.update({k: v for k, v in self.by_task.items()
                                         if v and v[0]["source"] == source})
+            try:
+                # appointments again, this time with headings (markdown) to find the findings
+                for t in _fetch(session, HEALTH_LIST_ID, since, include_markdown_description="true",
+                                custom_fields=json.dumps([{"field_id": F_NOTE_TYPE, "operator": "=", "value": APPT_OPTION}])):
+                    if _dropdown_name(t, F_NOTE_TYPE) == APPT_NOTE:
+                        by_task[t["id"]] = to_visit_posts(t)
+            except Exception as exc:
+                log.warning("history: visits failed: %s", exc)
+                if full:
+                    by_task.update({k: v for k, v in self.by_task.items() if v and v[0]["source"] == "visit"})
             limit = now * 1000          # nothing dated later than now: this is history
             posts = [p for ps in by_task.values() for p in ps if window <= p["when"] <= limit]
             posts.sort(key=lambda p: p["when"], reverse=True)
@@ -448,6 +576,22 @@ def start():
 HORSE_LABEL = {"denozzo": "DeNozzo"}
 
 
+def _visit_notes():
+    """What people typed under "Findings and plan" on a visit's page, per visit."""
+    try:
+        import checklist
+        with checklist._db() as con:
+            rows = con.execute("SELECT list_id, who, text FROM cl_notes WHERE item_id=? ORDER BY at",
+                               (checklist.GENERAL,)).fetchall()
+    except Exception as exc:
+        log.warning("history: visit notes unreadable: %s", exc)
+        return {}
+    out = {}
+    for r in rows:
+        out.setdefault(r["list_id"], []).append({"who": r["who"], "text": r["text"]})
+    return out
+
+
 def history_payload():
     """Posts with their tags: the list's own tag (log posts) plus any ClickUp tag
     that's on the barn's fixed tag list. Tags outside the list stay in ClickUp
@@ -455,6 +599,7 @@ def history_payload():
     import tag_list
     snap = HISTORY.snapshot()
     allowed = set(tag_list.vocab())
+    notes = _visit_notes()
     out = []
     for p in snap["posts"]:
         q = dict(p)
@@ -470,6 +615,8 @@ def history_payload():
             q["horse"] = HORSE_LABEL.get(named[0], named[0].capitalize())
             q["title"] = WHICH_HORSE.sub("", q["title"])
             q["check"] = False
+        if q.get("visit") and not q.get("follow_up"):
+            q["replies"] = notes.get(q["visit"], [])
         q.pop("ctags", None)
         out.append(q)
     snap["posts"] = out

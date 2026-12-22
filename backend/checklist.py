@@ -84,7 +84,7 @@ def _people(seed: dict) -> list:
 
 
 def json_vet_visits() -> list:
-    """JSON checklists marked "vet": true show on the Vet tab as visits."""
+    """JSON checklists marked "vet": true show on the Visits tab as visits."""
     out = []
     for path in sorted(SEED_DIR.glob("*.json")):
         try:

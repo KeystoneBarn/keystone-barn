@@ -456,7 +456,7 @@ def get_contacts():
 def get_vet():
     """Current vet-visit agenda from the newest "vet" doc in the Health Log."""
     payload = vet_live.vet_payload()
-    # every visit the Vet tab can open, newest first: Brain's vet docs plus
+    # every visit the Visits tab can open, newest first: Brain's vet docs plus
     # JSON visits in backend/checklists/ marked "vet": true
     visits = payload.get("visits", []) + checklist_json_vet_visits()
     # plus one page per 🏥Appointment task (appointments_live.py), unless a
