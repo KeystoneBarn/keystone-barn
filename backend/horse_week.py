@@ -276,6 +276,7 @@ class TickBody(BaseModel):
     who: Optional[str] = None
     horse: Optional[str] = None
     stage: Optional[int] = None
+    day: Optional[str] = None       # a day earlier this week; today if left out
     on: bool = True
 
 
@@ -293,15 +294,19 @@ def _row(con, table, rid):
 
 @router.post("/api/horse-week/tick")
 def tick(b: TickBody):
-    """on: one more done today. off: undo this goal's latest tick this week."""
+    """on: one more done, today or on an earlier day this week. off: undo this goal's latest tick this week."""
     con = _db()
     g = _row(con, "hw_goals", b.id)
     d = barn_today()
     ws = week_start(d).isoformat()
+    day = b.day or d.isoformat()
+    if day not in [(week_start(d) + timedelta(days=i)).isoformat() for i in range((d - week_start(d)).days + 1)]:
+        con.close()
+        raise HTTPException(400, "Pick a day this week, up to today")
     if b.on:
         n = con.execute("SELECT COUNT(*) FROM hw_ticks WHERE goal_id=? AND undone_at IS NULL AND day>=?", (b.id, ws)).fetchone()[0]
         if n < max(1, g["target"]):
-            con.execute("INSERT INTO hw_ticks (goal_id,day,who,at) VALUES (?,?,?,?)", (b.id, d.isoformat(), _who(b.who), _now()))
+            con.execute("INSERT INTO hw_ticks (goal_id,day,who,at) VALUES (?,?,?,?)", (b.id, day, _who(b.who), _now()))
     else:
         con.execute("""UPDATE hw_ticks SET undone_at=? WHERE id=(SELECT MAX(id) FROM hw_ticks
                        WHERE goal_id=? AND undone_at IS NULL AND day>=?)""", (_now(), b.id, ws))

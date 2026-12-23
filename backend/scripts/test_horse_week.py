@@ -77,6 +77,20 @@ qu = next(i for i in today_list.today_payload()["items"] if i["horse"] == "Qu")
 today_list.tick(today_list.TickBody(item_id=qu["id"], slot="Done", who="Sydney"))
 assert tally("Qu")["Walk, in hand or under saddle"] == 2
 
+# a ride from earlier this week goes on its own day, and the same ride logged later counts once
+tr = next(g for g in horse("Dahlia")["goals"] if g["label"] == "Training ride")["id"]
+W.tick(W.TickBody(id=tr, day="2026-12-13"))
+load(LOG + [(13, "Dahlia", "Training ride with Kim")])
+assert [d["day"] for d in horse("Dahlia")["goals"][0]["done"]] == ["2026-12-13"] and tally("Dahlia")["Practice ride"] == 0
+assert horse("Dahlia")["days"] == ["2026-12-13"]
+load(LOG)
+for bad in ("2026-12-12", "2026-12-17", "Sunday"):
+    try:
+        W.tick(W.TickBody(id=tr, day=bad))
+        raise SystemExit("ticked " + bad)
+    except HTTPException as e:
+        assert e.status_code == 400
+
 # month goals: resting horses aren't in it; ticks start fresh next month
 trailer = next(m for m in W.payload()["month"] if m["title"] == "Trailer loading")
 assert len(trailer["horses"]) == 10 and "Mickey" not in [h["name"] for h in trailer["horses"]]

@@ -179,6 +179,13 @@ function Plan({ data, act, who, open }) {
 const doneText = (g, today) => (g.done.length ? g.done.map((d) => [dow(d.day, today), d.who, d.what && d.what.toLowerCase()].filter(Boolean).join(", ")).join("; ") : "Not yet");
 
 function ByHorse({ data, h, pick, act }) {
+  // Which day a tick is for: today, or earlier this week for something missed.
+  const [day, setDay] = useState(null);
+  const days = [];
+  for (const d = new Date(data.start + "T12:00"); days.at(-1) !== data.date && days.length < 7; d.setDate(d.getDate() + 1)) {
+    days.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
+  }
+  const on = days.includes(day) ? day : data.date;
   const count = (x) => (x.status === "rest" ? "Resting" : tally(x).join(" of "));
   const learning = data.month.filter((m) => (m.horse ? m.horse === h.name && m.stage < 2 : m.horses.some((x) => x.name === h.name && !x.done))).map((m) => m.title);
   const things = (xs) => xs.map((x) => `${dow(x.day, data.date)}: ${x.what}`).join("; ");
@@ -194,6 +201,11 @@ function ByHorse({ data, h, pick, act }) {
       <div className="hw-one">
         <div className="td-head"><h3>{h.name}</h3><span className="td-count">{count(h)}{h.status === "rest" ? "" : " this week"}</span></div>
         {(h.status !== "ok" || h.note) && <p className="hw-flag">{statusNote(h)}</p>}
+        {days.length > 1 && (
+          <div className="hw-days"><span>Tick for</span>
+            {days.map((d) => <button key={d} data-on={d === on ? "1" : "0"} aria-pressed={d === on} onClick={() => setDay(d)}>{dow(d, data.date)}</button>)}
+          </div>
+        )}
         {h.goals.filter((g) => h.status !== "rest" || g.kind === "b" || g.kind === "o").map((g) => (
           <div key={g.id} className="hw-row">
             <div><b className="hw-kind" data-k={g.kind}>{g.label}</b><span>{g.target === 0 && !g.done.length ? "Optional" : doneText(g, data.date)}</span></div>
@@ -201,7 +213,7 @@ function ByHorse({ data, h, pick, act }) {
               {Array.from({ length: Math.max(g.target, g.done.length, 1) }, (_, i) => {
                 const d = g.done[i], locked = d && !g.done.some((x) => x.tick);
                 return <button key={i} data-k={g.kind} data-on={d ? "1" : "0"} disabled={locked} title={locked ? "From the Training Log" : undefined}
-                  aria-label={`${g.label} ${i + 1}: ${d ? "done" : "not done"}`} onClick={() => act("tick", { id: g.id, on: !d })}>{d ? "✓" : ""}</button>;
+                  aria-label={`${g.label} ${i + 1}: ${d ? "done" : "not done"}`} onClick={() => act("tick", { id: g.id, on: !d, day: on })}>{d ? "✓" : ""}</button>;
               })}
             </div>
           </div>

@@ -91,3 +91,6 @@
 .hw-editor .td-form-row .td-primary { flex: none; min-height: 46px; }
 @media (max-width: 480px) { .hw-editor .td-form-row select { flex: 1 1 100%; } }
 .hw-bodyleft { color: #2560a8; font-weight: 600; }
+.hw-days { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 10px; font-size: 15px; color: #5e594d; }
+.hw-days button { min-height: 44px; min-width: 44px; padding: 0 9px; border-radius: 10px; border: 1.5px solid #a39a80; background: #fff; font-size: 16px; color: #33302a; }
+.hw-days button[data-on="1"] { background: #5B6236; border-color: #5B6236; color: #fff; }
