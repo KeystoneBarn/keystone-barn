@@ -27,6 +27,7 @@ import board_live
 import horses_live
 import protocols_live
 import tack_live
+import equipment_live
 import contacts_live
 import care_live
 import tasks_live
@@ -68,7 +69,8 @@ def _start_clickup_feed():
     starters = [clickup_live.start, feed_live.start, board_live.start, tasks_live.start,
                 horses_live.start, care_live.start, vet_live.start, appointments_live.start,
                 tack_live.start, protocols_live.start, contacts_live.start,
-                experiments_live.start, medical_live.start, history_live.start]
+                experiments_live.start, medical_live.start, history_live.start,
+                equipment_live.start]
 
     def run():
         for i, start in enumerate(starters):
@@ -439,6 +441,12 @@ def get_history_photo(name: str):
         raise HTTPException(status_code=404, detail="no cached photo")
     media_type = mimetypes.guess_type(path)[0] or "image/jpeg"
     return FileResponse(path, media_type=media_type, headers={"Cache-Control": "public, max-age=604800"})
+
+
+@app.get("/api/equipment")
+def get_equipment():
+    """Staff guides for the machines, from "# Staff Guide" in 🚜 Tack & Equipment."""
+    return equipment_live.equipment_payload()
 
 
 @app.get("/api/tack")

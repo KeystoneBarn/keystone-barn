@@ -43,6 +43,19 @@ Claude Code adds it to that map (ask when you create one).
 Cushings, Insulin Resistance, EPM, Coat, Mane/Tail and Worms intentionally
 have no button.
 
+### 🚜 Tack & Equipment (list 901716108644) → Equipment tab
+
+One `active` task per machine with `Item Type` = `Equipment`. The site is
+public, so it shows **only** what's under a top-level `# Staff Guide` heading in
+the description (up to the next `# ` heading). Keep costs, orders and repair
+notes outside it. No Staff Guide = the machine isn't on the site.
+
+- Text right under `# Staff Guide` = the intro. `## ` = a section, `### ` = a card in it.
+- A `## ` title with "setting" in it turns its `### ` cards into tap-to-pick buttons.
+- A `## ` title with "rule", "safety", "stop" or "never" in it is a red box.
+- Drag setting rows: `- **S-tines:** Back and shallow, ½ to 1 inch`. Say back or
+  forward, and deep or shallow, and the site draws the little tine picture.
+
 ### 🐴 Horse Health Log (list 901715510360) → Board, Horses, Feed Buckets
 
 Set the **`🐾 Animal dropdown`** on every task — it's how the site knows

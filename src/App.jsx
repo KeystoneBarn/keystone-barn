@@ -42,6 +42,7 @@ import Care from "./Care";
 import Vet from "./Vet";
 import Blankets from "./Blankets";
 import History from "./History";
+import Equipment from "./Equipment";
 
 
 
@@ -57,6 +58,7 @@ const buildTabs = ({ products, herd, tack, experiments }) => [
   { id: "buckets", label: "Feed Buckets", count: herd, icon: "🪣" },
   { id: "paddocks", label: "Paddocks", count: herd, icon: "📍" },
   { id: "tack", label: "Tack Board", count: tack, icon: <img className="nav-chip-img" src={saddleIcon} alt="" /> },
+  { id: "equipment", label: "Equipment", icon: "🚜" },
   { id: "therapies", label: "Therapies", icon: "🌿" },
   { id: "products", label: "Products", count: products, icon: "🧴" },
 ];
@@ -90,7 +92,7 @@ function useNavHidden() {
 
 // The open tab lives in the address (#care/weight), so a copied link opens
 // the same spot. The home-screen app has no address bar, hence CopyLink.
-const TAB_IDS = ["board", "history", "blankets", "products", "horses", "buckets", "tack", "experiments", "paddocks", "therapies", "care", "visits"];
+const TAB_IDS = ["board", "history", "blankets", "products", "horses", "buckets", "tack", "equipment", "experiments", "paddocks", "therapies", "care", "visits"];
 const tabFromHash = () => {
   let t = window.location.hash.replace(/^#/, "").split("/")[0];
   if (t === "vet") t = "visits"; // the tab's old name; links already texted out still work
@@ -198,6 +200,7 @@ export default function App() {
         {tab === "horses" && <Horses />}
         {tab === "buckets" && <Buckets />}
         {tab === "tack" && <TackBoard />}
+        {tab === "equipment" && <Equipment />}
         {tab === "experiments" && (
           <Experiments onGuide={(g) => { setTherapy(g === "surefoot.html" ? "surefoot" : "redlight"); setTab("therapies"); }} />
         )}
