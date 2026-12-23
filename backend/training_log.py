@@ -16,6 +16,8 @@ How it stays clean:
 * The log is read before anything is written. If the session is already there,
   the tick is linked to it instead. If the log can't be read, nothing is written.
 * The rider is only filled in when someone said who rode; who ticked is in the text.
+* A note on a tick goes at the top of its entry. Added or changed later, only the
+  note changes; everything else in the entry stays as it is.
 * Undoing a tick later removes the entry (to ClickUp's trash) only if this
   module made it and nobody has touched it since.
 
@@ -121,18 +123,18 @@ def wanted(con):
     first = max(START, (barn_today() - timedelta(days=DAYS_BACK)).isoformat())
     out = {}
 
-    def add(src, horse, day, at, label, kind, rider, who, detail=None):
+    def add(src, horse, day, at, label, kind, rider, who, detail=None, note=None):
         sort, option = sort_of(label)
         if horse in ANIMALS and (sort or src.startswith("extra")):
             out[src] = {"src": src, "horse": horse, "day": day, "at": at, "sort": _same_as(label), "option": option, "kind": kind,
-                        "title": _title(label, rider, kind), "rider": rider, "who": who, "detail": detail}
+                        "title": _title(label, rider, kind), "rider": rider, "who": who, "detail": detail, "note": note}
 
     for r in con.execute("""SELECT t.*, g.horse, g.label, g.kind FROM hw_ticks t JOIN hw_goals g ON g.id = t.goal_id
                             WHERE t.undone_at IS NULL AND t.day >= ? ORDER BY t.id""", (first,)):
         add(f"tick:{r['id']}", r["horse"], r["day"], r["at"], r["label"], r["kind"], r["rider"], r["who"],
-            r["label"] if re.match("targeted", r["label"], re.I) else None)
+            r["label"] if re.match("targeted", r["label"], re.I) else None, r["note"])
     for r in con.execute("SELECT * FROM hw_extras WHERE undone_at IS NULL AND day >= ? ORDER BY id", (first,)):
-        add(f"extra:{r['id']}", r["horse"], r["day"], r["at"], r["what"], r["kind"], r["rider"], r["who"])
+        add(f"extra:{r['id']}", r["horse"], r["day"], r["at"], r["what"], r["kind"], r["rider"], r["who"], note=r["note"])
     for r in con.execute("""SELECT t.*, m.title FROM hw_month_ticks t JOIN hw_month m ON m.id = t.month_id
                             WHERE t.undone_at IS NULL ORDER BY t.id"""):
         day = _barn_day(r["at"])
@@ -212,7 +214,7 @@ def _find(w, entries, taken):
 
 def _create(session, w):
     d = date.fromisoformat(w["day"])
-    lines = [w["detail"] + "."] if w["detail"] else []
+    lines = [x for x in (w["note"], w["detail"] and w["detail"] + ".") if x]
     lines.append(f"Source: ticked on the Keystone Barn site{' by ' + w['who'] if w['who'] else ''}, "
                  f"for {d.strftime('%a %b')} {d.day}, {d.year}. Not checked against the barn board yet. ({_mark(w['src'])})")
     fields = [{"id": F_ANIMAL, "value": ANIMALS[w["horse"]]}]
@@ -228,14 +230,35 @@ def _create(session, w):
     return r.json()["id"]
 
 
-def _remove(session, task_id):
+def _put_note(session, task_id, old, new):
+    """Put a tick's note at the top of its entry, replacing its earlier wording. Returns when the entry was saved."""
+    r = session.get(f"{BASE}/task/{task_id}", timeout=HTTP_TIMEOUT, params={"include_markdown_description": "true"})
+    if r.status_code == 404:
+        return None
+    r.raise_for_status()
+    t = r.json()
+    text = t.get("markdown_description") or t.get("description") or ""
+    if new and new in (t.get("text_content") or "") + text and not (old and old in text and old not in new):
+        return None
+    if old and old in text:
+        text = text.replace(old, new or "", 1).strip()
+    elif new:
+        text = f"{new}\n\n{text}".strip()
+    else:
+        return None
+    r = session.put(f"{BASE}/task/{task_id}", timeout=HTTP_TIMEOUT, json={"markdown_content": text})
+    r.raise_for_status()
+    return int(r.json().get("date_updated") or 0) or None
+
+
+def _remove(session, task_id, seen=None):
     """Trash an entry this module made, unless someone has worked on it since."""
     r = session.get(f"{BASE}/task/{task_id}", timeout=HTTP_TIMEOUT)
     if r.status_code == 404:
         return
     r.raise_for_status()
     t = r.json()
-    if int(t.get("date_updated") or 0) - int(t.get("date_created") or 0) > 60_000:
+    if int(t.get("date_updated") or 0) - max(int(t.get("date_created") or 0), seen or 0) > 60_000:
         log.info("training log: %s was edited, left alone after its tick was undone", task_id)
         return
     session.delete(f"{BASE}/task/{task_id}", timeout=HTTP_TIMEOUT).raise_for_status()
@@ -254,14 +277,14 @@ def sync_once(session=None, now=None):
         for w in want.values():
             w["at"] = w["at"] or _seen.setdefault(w["src"], now.isoformat())
         new = [w for s, w in want.items() if s not in links and now - _utc(w["at"]) >= timedelta(minutes=GRACE_MINUTES)]
-        if not new and not gone:
+        if not new and not gone and not _stale_notes(want, links):
             return {"written": 0, "linked": 0, "removed": 0}
         session = session or _session()
         did = {"written": 0, "linked": 0, "removed": 0}
         for l in gone:
             shared = con.execute("SELECT 1 FROM hw_log WHERE task_id=? AND src<>?", (l["task_id"], l["src"])).fetchone()
             if l["made"] and not shared:
-                _remove(session, l["task_id"])
+                _remove(session, l["task_id"], l["seen"])
                 did["removed"] += 1
             elif l["made"]:
                 con.execute("UPDATE hw_log SET made=1 WHERE task_id=?", (l["task_id"],))
@@ -276,12 +299,23 @@ def sync_once(session=None, now=None):
                     tid, made = _create(session, w), 1
                     entries.append({"id": tid, "horse": w["horse"], "day": w["day"], "title": w["title"], "sort": w["sort"], "text": ""})
                 taken.add(tid)
-                con.execute("INSERT INTO hw_log VALUES (?,?,?,?)", (w["src"], tid, made, _now()))
+                con.execute("INSERT INTO hw_log (src,task_id,made,at,noted) VALUES (?,?,?,?,?)", (w["src"], tid, made, _now(), w["note"] if made else None))
                 con.commit()
                 did["written" if made else "linked"] += 1
+        for w, l in _stale_notes(want, {r["src"]: dict(r) for r in con.execute("SELECT * FROM hw_log")}):
+            seen = _put_note(session, l["task_id"], l["noted"], w["note"])
+            con.execute("UPDATE hw_log SET noted=? WHERE src=?", (w["note"], w["src"]))
+            if seen:
+                con.execute("UPDATE hw_log SET seen=? WHERE task_id=?", (seen, l["task_id"]))
+            con.commit()
         return did
     finally:
         con.close()
+
+
+def _stale_notes(want, links):
+    """Ticks already in the log whose note was added or changed since."""
+    return [(w, links[s]) for s, w in want.items() if s in links and (w["note"] or "") != (links[s]["noted"] or "")]
 
 
 def _still_recent(link, now):

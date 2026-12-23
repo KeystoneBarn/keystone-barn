@@ -20,6 +20,8 @@ of work at a time, "3 of 6 this week", never everything on one screen.
   It is never guessed from health records.
 * Extras: something done that isn't in the ideal week, like a second lesson. They
   show beside the goals, never fill one, and count as work that day.
+* Notes: a few words on a tick or an extra ("tripped a lot"), then or later. They go
+  into that session's Training Log entry.
 * Month goals: "every horse once" (starts fresh each month), or one horse
   learning one thing (Learning, Getting it, Got it).
 * Picks: something Meghann puts at the top of the plan until it's done.
@@ -75,6 +77,10 @@ def _db():
     con.execute("""CREATE TABLE IF NOT EXISTS hw_extras (id INTEGER PRIMARY KEY AUTOINCREMENT, horse TEXT NOT NULL, what TEXT NOT NULL,
                    kind TEXT NOT NULL, day TEXT NOT NULL, who TEXT, rider TEXT, at TEXT NOT NULL, undone_at TEXT)""")
     con.execute("CREATE TABLE IF NOT EXISTS hw_log (src TEXT PRIMARY KEY, task_id TEXT NOT NULL, made INTEGER NOT NULL, at TEXT NOT NULL)")
+    # note: what was said about it. noted: the note already in the log entry. seen: when we last wrote that entry.
+    for table, col, sort in (("hw_ticks", "note", "TEXT"), ("hw_extras", "note", "TEXT"), ("hw_log", "noted", "TEXT"), ("hw_log", "seen", "INTEGER")):
+        if col not in {r["name"] for r in con.execute(f"PRAGMA table_info({table})")}:
+            con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {sort}")
     if not con.execute("SELECT 1 FROM hw_horses LIMIT 1").fetchone():
         _seed(con)
     return con
@@ -186,7 +192,7 @@ def _count(goals, ticks, entries, walks):
     by_id = {g["id"]: g for g in goals}
     for t in ticks:
         if t["goal_id"] in done:
-            done[t["goal_id"]].append({"day": t["day"], "tick": t["id"], "linked": t["linked"],
+            done[t["goal_id"]].append({"day": t["day"], "tick": t["id"], "linked": t["linked"], "note": t["note"],
                                        "who": t["rider"] or (None if by_id[t["goal_id"]]["kind"] == "r" else t["who"])})
     # Walk goals: one per day, whichever place it was written down.
     for g in goals:
@@ -260,7 +266,7 @@ def payload():
         for g in goals:
             g["done"] = done[g["id"]]
         s = state.get(h)
-        extras = [{"id": x["id"], "day": x["day"], "what": x["what"], "kind": x["kind"], "who": x["rider"] or (None if x["kind"] == "r" else x["who"])}
+        extras = [{"id": x["id"], "day": x["day"], "what": x["what"], "kind": x["kind"], "note": x["note"], "who": x["rider"] or (None if x["kind"] == "r" else x["who"])}
                   for x in con.execute("SELECT * FROM hw_extras WHERE horse=? AND undone_at IS NULL AND day BETWEEN ? AND ? ORDER BY day, id",
                                        (h, ws.isoformat(), we.isoformat()))]
         extras += [{**x, "kind": kind_of(x["what"])} for x in loose if kind_of(x["what"]) in "rg"]
@@ -289,7 +295,7 @@ def payload():
         "SELECT id,horse,text,done_day,done_by FROM hw_picks WHERE active=1 AND (done_day IS NULL OR done_day=?) ORDER BY id", (d.isoformat(),))]
     con.close()
     return {"date": d.isoformat(), "start": ws.isoformat(), "end": we.isoformat(), "log_live": live,
-            "horses": horses, "month": months, "picks": picks, "editing": bool(approvals.PIN), "riders": RIDERS,
+            "horses": horses, "month": months, "picks": picks, "editing": bool(approvals.PIN), "riders": RIDERS, "notes": True,
             "autolog": bool(os.environ.get("CLICKUP_TOKEN")) and os.environ.get("TRAINING_AUTOLOG", "1") != "0"}
 
 
@@ -306,6 +312,7 @@ class TickBody(BaseModel):
     stage: Optional[int] = None
     day: Optional[str] = None       # a day earlier this week; today if left out
     rider: Optional[str] = None     # who rode, when that isn't who ticked
+    note: Optional[str] = None
     on: bool = True
 
 
@@ -314,6 +321,10 @@ RIDERS = ["Sydney", "Clara", "Maddie", "Meghann", "Jennifer", "Kim", "Pat", "Har
 
 def _who(w):
     return (w or "").strip()[:40] or None
+
+
+def _note(s):
+    return re.sub(r"\s+", " ", s or "").strip()[:500] or None
 
 
 def _row(con, table, rid):
@@ -345,8 +356,8 @@ def tick(b: TickBody):
     if b.on:
         n = con.execute("SELECT COUNT(*) FROM hw_ticks WHERE goal_id=? AND undone_at IS NULL AND day>=?", (b.id, ws)).fetchone()[0]
         if n < max(1, g["target"]):
-            con.execute("INSERT INTO hw_ticks (goal_id,day,who,at,rider) VALUES (?,?,?,?,?)",
-                        (b.id, day, _who(b.who), _now(), b.rider if b.rider in RIDERS else None))
+            con.execute("INSERT INTO hw_ticks (goal_id,day,who,at,rider,note) VALUES (?,?,?,?,?,?)",
+                        (b.id, day, _who(b.who), _now(), b.rider if b.rider in RIDERS else None, _note(b.note)))
     else:
         con.execute("""UPDATE hw_ticks SET undone_at=? WHERE id=(SELECT MAX(id) FROM hw_ticks
                        WHERE goal_id=? AND undone_at IS NULL AND day>=?)""", (_now(), b.id, ws))
@@ -362,6 +373,7 @@ class ExtraBody(BaseModel):
     day: Optional[str] = None
     who: Optional[str] = None
     rider: Optional[str] = None
+    note: Optional[str] = None
     on: bool = True
 
 
@@ -380,9 +392,30 @@ def extra(b: ExtraBody):
         row = (b.horse, what[:1].upper() + what[1:], kind_of(what), day)
         same = [r["rider"] for r in con.execute("SELECT rider FROM hw_extras WHERE horse=? AND what=? AND kind=? AND day=? AND undone_at IS NULL", row)]
         if rider not in same and len(same) < 5:         # a double tap adds nothing
-            con.execute("INSERT INTO hw_extras (horse,what,kind,day,who,rider,at) VALUES (?,?,?,?,?,?,?)", (*row, _who(b.who), rider, _now()))
+            con.execute("INSERT INTO hw_extras (horse,what,kind,day,who,rider,at,note) VALUES (?,?,?,?,?,?,?,?)",
+                        (*row, _who(b.who), rider, _now(), _note(b.note)))
     con.commit()
     con.close()
+    return payload()
+
+
+class NoteBody(BaseModel):
+    tick: Optional[int] = None      # one of these two
+    extra: Optional[int] = None
+    note: Optional[str] = None      # empty takes the note off
+
+
+@router.post("/api/horse-week/note")
+def set_note(b: NoteBody):
+    """Add or change the note on something ticked this week."""
+    table, rid = ("hw_ticks", b.tick) if b.tick else ("hw_extras", b.extra)
+    con = _db()
+    n = con.execute(f"UPDATE {table} SET note=? WHERE id=? AND undone_at IS NULL AND day>=?",
+                    (_note(b.note), rid, week_start(barn_today()).isoformat())).rowcount
+    con.commit()
+    con.close()
+    if not n:
+        raise HTTPException(404, "That was undone, or isn't from this week")
     return payload()
 
 

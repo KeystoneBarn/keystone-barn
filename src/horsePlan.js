@@ -5,7 +5,8 @@
   * Never a horse marked "Check with Meghann" or "Resting"; "Walk only" horses
     get their walk and nothing else.
   * Horses with the least done come first; one already worked today waits.
-  * Body work never decides who's suggested; it's listed on the card (bodyLeft).
+  * Body work is listed on the card (bodyLeft). It gets cards of its own once every
+    horse that can be worked has been.
   * Lessons are booked with an instructor, so the plan never suggests one.
 */
 export const left = (g) => Math.max(0, g.target - g.done.length);
@@ -31,24 +32,39 @@ export function candidates(data) {
   return out.sort((a, b) => (a.today - b.today) || (a.share - b.share));
 }
 
-/* Keep what's already on this device's plan (even once it's done), then fill up
-   to n. `saved` = [{horse, goal}], `skipped` = goal ids swapped away today. */
-export function buildPlan(data, n, saved = [], skipped = []) {
-  const horse = (name) => data.horses.find((h) => h.name === name);
-  const goal = (s) => horse(s.horse)?.goals.find((g) => g.id === s.goal);
-  const keep = saved.filter((s) => {
-    const g = goal(s);
-    if (!g) return false;
-    if (g.done.some((d) => d.day === data.date)) return true;
-    return ["ok", "walk"].includes(horse(s.horse).status) && suggestable(horse(s.horse), g);
-  });
-  const plan = keep.slice(0, n);
-  const all = candidates(data);
-  const free = (c) => !plan.some((p) => p.horse === c.horse) && !c.today;
-  // Swapped-away horses only come back once everyone else has been offered.
-  for (const pool of [all.filter((c) => !skipped.includes(c.goal)), skipped.map((id) => all.find((c) => c.goal === id)).filter(Boolean)]) {
-    for (const c of pool) if (plan.length < n && free(c)) plan.push({ horse: c.horse, goal: c.goal });
+/* Once the riding is covered: body work (or another weekly goal), least done first. */
+export function bodyCandidates(data) {
+  const did = (h) => h.goals.some((g) => (g.kind === "b" || g.kind === "o") && g.done.some((d) => d.day === data.date))
+    || [...(h.extras || []), ...(h.body || []), ...(h.other || [])].some((x) => x.day === data.date && x.kind !== "r" && x.kind !== "g");
+  const out = [];
+  for (const h of data.horses) {
+    if (h.status !== "ok" && h.status !== "walk") continue;
+    const open = h.goals.filter((g) => (g.kind === "b" || g.kind === "o") && left(g) > 0 && !g.done.some((d) => d.day === data.date));
+    if (!open.length) continue;
+    const [done, total] = tally(h, "bo");
+    const goal = open.reduce((a, g) => (g.done.length / g.target < a.done.length / a.target ? g : a));
+    out.push({ horse: h.name, goal: goal.id, share: done / total, today: did(h) });
   }
+  return out.sort((a, b) => (a.today - b.today) || (a.share - b.share));
+}
+
+/* The next n things to do. Something finished drops off and the next one takes
+   its place: every horse that can be worked, then body work. What's already on
+   this device's plan stays put. `saved` = [{horse, goal}], `skipped` = goal ids
+   swapped away today. */
+export function buildPlan(data, n, saved = [], skipped = []) {
+  const work = candidates(data).filter((c) => !c.today), body = bodyCandidates(data), all = [...work, ...body];
+  const plan = [];
+  const add = (c) => { if (plan.length < n && !plan.some((p) => p.horse === c.horse)) plan.push({ horse: c.horse, goal: c.goal }); };
+  for (const s of saved) {
+    const h = data.horses.find((x) => x.name === s.horse), g = h?.goals.find((x) => x.id === s.goal);
+    if (!g) continue;
+    const c = (g.kind === "r" || g.kind === "g" ? work : body.filter((x) => !x.today)).find((x) => x.horse === s.horse);
+    if (c && (g.id === c.goal || (g.kind === "r" || g.kind === "g" ? suggestable(h, g) : left(g) > 0))) add(s);
+  }
+  all.filter((c) => !skipped.includes(c.goal)).forEach(add);
+  // Swapped-away ones only come back once everything else has been offered.
+  skipped.map((id) => all.find((c) => c.goal === id)).filter(Boolean).forEach(add);
   return plan;
 }
 
@@ -56,15 +72,22 @@ export function swap(data, n, plan, pos, skipped = []) {
   const gone = plan[pos];
   const nextSkipped = [...skipped.filter((id) => id !== gone.goal), gone.goal];
   const rest = plan.filter((_, i) => i !== pos);
-  const next = buildPlan(data, n, rest, nextSkipped);
-  const added = next.find((p) => !rest.some((r) => r.horse === p.horse));
-  if (!added || added.horse === gone.horse) return { plan, skipped };       // nobody else to offer
+  const added = buildPlan(data, n, rest, nextSkipped).find((p) => !rest.some((r) => r.goal === p.goal));
+  if (!added || added.goal === gone.goal) return { plan, skipped };         // nothing else to offer
   rest.splice(pos, 0, added);
   return { plan: rest, skipped: nextSkipped };
 }
 
+/* Everything done today, by anyone. */
+export const doneToday = (data) => data.horses.flatMap((h) => [
+  ...h.goals.flatMap((g) => g.done.filter((d) => d.day === data.date).map((d) => ({ ...d, horse: h.name, label: g.label, kind: g.kind, goal: g.id }))),
+  ...(h.extras || []).filter((x) => x.day === data.date).map((x) => ({ ...x, horse: h.name, label: x.what })),
+]);
+
 export function why(h, g) {
   const [done, total] = tally(h, "rg");
+  if (g.kind === "b" && !tally(h, "b")[0]) return "No body work yet this week.";
+  if (g.kind === "b" || g.kind === "o") return `${g.done.length} of ${g.target} done this week.`;
   if (isWalk(g)) return `${g.done.length} of ${g.target} walks done this week.`;
   if (!h.days.length) return "Nothing yet this week.";
   if (g.kind === "g") return `${g.done.length} of ${g.target} done this week.`;

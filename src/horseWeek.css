@@ -28,7 +28,6 @@
 .hw-did { flex: 1; border: 1.5px solid #5B6236; background: #5B6236; color: #fff; }
 .hw-card[data-done="1"] .hw-did { background: transparent; color: #3d4224; }
 .hw-swap { flex: none; width: 88px; border: 1.5px solid #a39a80; background: transparent; color: #4a4538; }
-.hw-logged { min-height: 46px; display: flex; align-items: center; font-weight: 600; color: #3d4224; }
 .hw-more { margin: 14px 0 0; font-size: 15px; line-height: 1.4; color: #4a4538; }
 .hw-more b { color: #2560a8; }
 .hw-hold, .hw-flag { background: #fdeadb; color: #8a3a0a; border-radius: 10px; padding: 10px 12px; font-size: 15px; line-height: 1.4; }
@@ -102,3 +101,8 @@
 .hw-add { width: 100%; min-height: 46px; margin: 8px 0 10px; border-radius: 10px; border: 1.5px dashed #5B6236; background: transparent; font-size: 16px; color: #3d4224; }
 .hw-rider .hw-opts button[data-k="r"] { color: #b82f26; border-color: #b82f26; } .hw-rider .hw-opts button[data-k="g"] { color: #2f7a2b; border-color: #2f7a2b; }
 .hw-rider .hw-opts button[data-k="b"] { color: #2560a8; border-color: #2560a8; } .hw-rider .hw-opts button[data-k="o"] { color: #6a5a3c; border-color: #6a5a3c; }
+.hw-note { display: block; font-size: 15px; color: #5e594d; } .hw-note q { color: #33302a; font-style: italic; overflow-wrap: anywhere; } .hw-note .td-link { min-height: 40px; }
+.hw-notefield { display: block; font-weight: 600; font-size: 16px; margin: 10px 0; } .hw-notefield span { font-weight: 400; color: #6d675a; font-size: 14px; }
+.hw-notefield textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 10px; border: 1.5px solid #a59f8a; border-radius: 10px; font-family: inherit; font-size: 16px; font-weight: 400; line-height: 1.4; background: #fff; }
+.hw-ask { margin: 12px 0 8px; font-size: 16px; }
+.hw-instead { min-height: 44px; align-self: flex-start; } .hw-didlist { margin-top: 12px; }

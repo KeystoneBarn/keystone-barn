@@ -62,8 +62,15 @@ class Fake:
         assert url.endswith(f"/list/{L.LIST_ID}/task"), "only ever the Training Log"
         assert json["status"] == "complete"
         tid = self.put_in(json["name"], datetime.fromtimestamp(json["due_date"] / 1000, W.BARN_TZ).date().isoformat())
-        self.tasks[tid].update(text_content=json["markdown_content"], sent=json)
+        self.tasks[tid].update(text_content=json["markdown_content"], markdown_description=json["markdown_content"], sent=json)
         return R({"id": tid})
+
+    def put(self, url, json=None, timeout=None):
+        assert set(json) == {"markdown_content"}, "a note never changes anything else"
+        t = self.tasks[url.rsplit("/", 1)[1]]
+        t.update(text_content=json["markdown_content"], markdown_description=json["markdown_content"],
+                 date_updated=str(int(t["date_updated"]) + 600_000))
+        return R(t)
 
     def delete(self, url, timeout=None):
         del self.tasks[url.rsplit("/", 1)[1]]
@@ -167,6 +174,42 @@ sync()
 m = {t["name"]: t["sent"] for t in cu.tasks.values() if t["name"].startswith("Mickey")}
 assert set(m) == {"Mickey: Red light", "Mickey: Squishy pads"} and "Targeted red light." in m["Mickey: Red light"]["markdown_content"]
 assert [x["id"] for x in m["Mickey: Squishy pads"]["custom_fields"]] == [L.F_ANIMAL]
+
+# a note said with the tick is in the entry from the start
+W.tick(W.TickBody(id=gid("Ratatouille", "Practice ride"), who="Sydney", rider="Sydney", note="  Tripped\n a lot ", day="2026-12-21"))
+sync()
+rat = next(t for t in cu.tasks.values() if t["name"] == "Ratatouille: Practice ride with Sydney")
+text = lambda: rat["text_content"]
+assert text().startswith("Tripped a lot\n\nSource: ticked") and rat["date_updated"] == "1000"
+done = lambda horse, label: next(g["done"] for g in row(horse)["goals"] if g["label"] == label)
+tid = done("Ratatouille", "Practice ride")[0]["tick"]
+# changed later: only the note changes, once
+W.set_note(W.NoteBody(tick=tid, note="Tripped a lot on the left lead"))
+sync()
+assert text().startswith("Tripped a lot on the left lead\n\nSource: ticked") and text().count("Tripped") == 1
+stamp = rat["date_updated"]
+sync()
+assert rat["date_updated"] == stamp
+W.set_note(W.NoteBody(tick=tid, note="Did great"))
+sync()
+assert text().startswith("Did great\n\nSource") and "Tripped" not in text()
+# our own note doesn't count as someone else's edit: an undo still removes it
+W.tick(W.TickBody(id=gid("Ratatouille", "Practice ride"), on=False))
+assert sync()["removed"] == 1 and rat not in cu.tasks.values()
+try:
+    W.set_note(W.NoteBody(tick=tid, note="x"))
+    raise SystemExit("noted an undone tick")
+except W.HTTPException:
+    pass
+# a note on a session the barn board already logged is added to it, and its own words stay
+b2 = cu.put_in("Stendahl: Poles", "2026-12-21")
+cu.tasks[b2].update(text_content="W4 D1", markdown_description="W4 D1")
+W.extra(W.ExtraBody(horse="Stendahl", what="Poles", who="Clara", note="Did great", day="2026-12-21"))
+assert sync() == {"written": 0, "linked": 1, "removed": 0} and cu.tasks[b2]["text_content"] == "Did great\n\nW4 D1"
+assert row("Stendahl")["extras"][0]["note"] == "Did great"
+W.set_note(W.NoteBody(extra=row("Stendahl")["extras"][0]["id"], note=""))
+sync()
+assert cu.tasks[b2]["text_content"] == "W4 D1"
 
 # Qu's walk ticked on both lists is one walk
 qu = next(i for i in today_list.today_payload()["items"] if i["horse"] == "Qu")
