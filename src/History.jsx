@@ -1,7 +1,7 @@
 /*
   History tab: what happened at the barn, three ways in.
 
-  * Feed: newest first, grouped by day, Barncat/Instagram style.
+  * Timeline: newest first, grouped by day, Barncat/Instagram style.
   * Calendar: a month grid with a dot per horse that had something that day;
     tap a day for its posts. For when you know the date.
   * Search: words across titles, text, replies and names.
@@ -276,7 +276,7 @@ function Lightbox({ photos, index, onClose }) {
   );
 }
 
-const VIEWS = [["feed", "Feed"], ["calendar", "Calendar"], ["search", "Search"]];
+const VIEWS = [["feed", "Timeline"], ["calendar", "Calendar"], ["search", "Search"]];
 
 export default function History() {
   const { loading, posts, live, error, tagList, setPostTags, setTagList, reload } = useHistory();
