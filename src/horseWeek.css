@@ -94,3 +94,11 @@
 .hw-days { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 10px; font-size: 15px; color: #5e594d; }
 .hw-days button { min-height: 44px; min-width: 44px; padding: 0 9px; border-radius: 10px; border: 1.5px solid #a39a80; background: #fff; font-size: 16px; color: #33302a; }
 .hw-days button[data-on="1"] { background: #5B6236; border-color: #5B6236; color: #fff; }
+.hw-rider h3 { margin: 0; font-family: "Archivo", sans-serif; font-weight: 800; font-size: 20px; color: #3d4224; }
+.hw-rider .td-link { margin-top: 14px; }
+.hw-extras { border-top: 1px dashed #ddd3bd; padding: 9px 0 4px; font-size: 15px; color: #5e594d; }
+.hw-extras > b { font-family: "Archivo Narrow", sans-serif; font-size: 17px; color: #33302a; }
+.hw-extras > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; }
+.hw-add { width: 100%; min-height: 46px; margin: 8px 0 10px; border-radius: 10px; border: 1.5px dashed #5B6236; background: transparent; font-size: 16px; color: #3d4224; }
+.hw-rider .hw-opts button[data-k="r"] { color: #b82f26; border-color: #b82f26; } .hw-rider .hw-opts button[data-k="g"] { color: #2f7a2b; border-color: #2f7a2b; }
+.hw-rider .hw-opts button[data-k="b"] { color: #2560a8; border-color: #2560a8; } .hw-rider .hw-opts button[data-k="o"] { color: #6a5a3c; border-color: #6a5a3c; }

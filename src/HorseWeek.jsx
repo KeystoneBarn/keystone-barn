@@ -7,8 +7,8 @@
     By type   tap Rides / Ground / Body / Other: every horse, most left first
     Month     every-horse-once goals, and one horse learning one thing
 
-  Ticks save on the site (backend/horse_week.py); Training Log entries count by
-  themselves. Meghann's "Edit" (site PIN) sets each horse to Fine to ride, Check
+  Ticks save on the site (backend/horse_week.py) and go into the Training Log a
+  few minutes later (backend/training_log.py); entries made there count too. Meghann's "Edit" (site PIN) sets each horse to Fine to ride, Check
   with me, Walk only or Resting, and changes goals, month goals and picks.
 */
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -51,6 +51,8 @@ export default function HorseWeek() {
   const [kind, setKind] = useState("r");
   const [who, setWho] = useState(getName);
   const [asking, setAsking] = useState(null);
+  const [riding, setRiding] = useState(null);
+  const [adding, setAdding] = useState(null);
   const [editing, setEditing] = useState(false);
 
   const load = useCallback(() => {
@@ -78,10 +80,13 @@ export default function HorseWeek() {
     }
   }, []);
   // Ticking needs a name; ask once, then carry on with the same tap. Undo doesn't.
-  const act = (path, body) => {
+  // A ride also asks who rode, since the Training Log keeps that.
+  const act = (path, body, ride) => {
     const name = getName();             // the Today box may have set or cleared it
-    if (body.on === false || name) return send(path, { ...body, who: name || null });
-    setAsking({ path, body });
+    if (body.on === false) return send(path, { ...body, who: name || null });
+    if (!name) return setAsking({ path, body, ride });
+    if (ride) return setRiding({ path, body: { ...body, who: name }, ride });
+    send(path, { ...body, who: name });
   };
 
   if (!data) return err ? <div className="bb-paper hw-box" style={{ "--paper": "#fffdf5" }}><p className="td-err">{err}</p></div> : null;
@@ -101,14 +106,30 @@ export default function HorseWeek() {
         ))}
       </div>
       {tab === "plan" && <Plan data={data} act={act} who={who} open={open} />}
-      {tab === "horse" && <ByHorse data={data} h={sel} pick={setPicked} act={act} />}
+      {tab === "horse" && <ByHorse data={data} h={sel} pick={setPicked} act={act} addExtra={setAdding} />}
       {tab === "type" && <ByType data={data} kind={kind} setKind={setKind} open={open} />}
       {tab === "month" && <Month data={data} act={act} />}
+      {data.autolog && (tab === "horse" || tab === "month") && <p className="hw-more">Ticks go into the Training Log by themselves after about 10 minutes, so there's time to undo.</p>}
       {!data.log_live && <p className="hw-quiet">Can't read the Training Log right now, so only rides ticked here are counted.</p>}
       {asking && (
         <WhoPicker onCancel={() => setAsking(null)}
-          onPick={(n) => { saveName(n); setWho(n); const a = asking; setAsking(null); send(a.path, { ...a.body, who: n }); }} />
+          onPick={(n) => { saveName(n); setWho(n); const a = asking; setAsking(null); if (a.ride) setRiding({ ...a, body: { ...a.body, who: n } }); else send(a.path, { ...a.body, who: n }); }} />
       )}
+      {adding && createPortal(<AddExtra {...adding} today={data.date} onClose={() => setAdding(null)}
+        onPick={(what, ride) => { const a = adding; setAdding(null); act("extra", { horse: a.horse, day: a.day, what }, ride && a.horse); }} />, document.body)}
+      {riding && createPortal(
+        <div className="td-editor-bg" role="dialog" aria-label={`Who rode ${riding.ride}?`} onClick={(e) => e.target === e.currentTarget && setRiding(null)}>
+          <div className="td-editor hw-rider">
+            <h3>Who rode {riding.ride}?</h3>
+            <div className="hw-opts">
+              {[riding.body.who, ...data.riders.filter((r) => r !== riding.body.who)].filter((r) => data.riders.includes(r)).map((r) => (
+                <button key={r} onClick={() => { setRiding(null); send(riding.path, { ...riding.body, rider: r }); }}>{r === riding.body.who ? `${r} (me)` : r}</button>
+              ))}
+              <button onClick={() => { setRiding(null); send(riding.path, riding.body); }}>Not sure</button>
+            </div>
+            <button className="td-link" onClick={() => setRiding(null)}>Cancel, don't tick it</button>
+          </div>
+        </div>, document.body)}
       {err && <p className="td-err">{err}</p>}
       {data.editing && <div className="td-foot"><span /><button className="td-link" onClick={() => setEditing(true)}>Edit horses and goals</button></div>}
       {editing && createPortal(<Editor data={data} setData={setData} start={sel.name} onClose={() => { setEditing(false); load(); }} />, document.body)}
@@ -132,7 +153,7 @@ function Plan({ data, act, who, open }) {
   const done = cards.filter((c) => c.today.length).length + data.picks.filter((p) => p.done_day).length;
   const total = cards.length + data.picks.length;
   const hold = data.horses.filter((h) => h.status === "ask" || h.status === "rest");
-  const noBody = data.horses.filter((h) => !h.body.length && !h.goals.some((g) => g.kind === "b" && g.done.length)).map((h) => h.name);
+  const noBody = data.horses.filter((h) => !h.body.length && !h.extras.some((x) => x.kind === "b") && !h.goals.some((g) => g.kind === "b" && g.done.length)).map((h) => h.name);
   return (
     <>
       <div className="hw-planhead">
@@ -161,7 +182,7 @@ function Plan({ data, act, who, open }) {
               {bodyLeft(h).length > 0 && <p><span className="hw-bodyleft">Body work left:</span> {bodyLeft(h).join(", ")}.</p>}
               <div className="hw-btns">
                 {logged ? <span className="hw-logged">✓ In the Training Log</span>
-                  : <button className="hw-did" onClick={() => act("tick", { id: g.id, on: !isDone })}>{isDone ? `✓ ${today[0].who || "Done"}. Tap to undo` : "Did it"}</button>}
+                  : <button className="hw-did" onClick={() => act("tick", { id: g.id, on: !isDone }, g.kind === "r" && h.name)}>{isDone ? `✓ ${today[0].who || "Done"}. Tap to undo` : "Did it"}</button>}
                 {!isDone && <button className="hw-swap" onClick={() => keep(swap(data, st.n, plan, i, fresh ? st.skipped : []))}>Swap</button>}
               </div>
             </div>
@@ -178,7 +199,7 @@ function Plan({ data, act, who, open }) {
 /* ------------------------------------------------------------------ by horse */
 const doneText = (g, today) => (g.done.length ? g.done.map((d) => [dow(d.day, today), d.who, d.what && d.what.toLowerCase()].filter(Boolean).join(", ")).join("; ") : "Not yet");
 
-function ByHorse({ data, h, pick, act }) {
+function ByHorse({ data, h, pick, act, addExtra }) {
   // Which day a tick is for: today, or earlier this week for something missed.
   const [day, setDay] = useState(null);
   const days = [];
@@ -199,7 +220,7 @@ function ByHorse({ data, h, pick, act }) {
         ))}
       </div>
       <div className="hw-one">
-        <div className="td-head"><h3>{h.name}</h3><span className="td-count">{count(h)}{h.status === "rest" ? "" : " this week"}</span></div>
+        <div className="td-head"><h3>{h.name}</h3><span className="td-count">{count(h)}{h.status === "rest" ? "" : " this week"}{h.extras.length ? `, +${h.extras.length} extra` : ""}</span></div>
         {(h.status !== "ok" || h.note) && <p className="hw-flag">{statusNote(h)}</p>}
         {days.length > 1 && (
           <div className="hw-days"><span>Tick for</span>
@@ -213,16 +234,48 @@ function ByHorse({ data, h, pick, act }) {
               {Array.from({ length: Math.max(g.target, g.done.length, 1) }, (_, i) => {
                 const d = g.done[i], locked = d && !g.done.some((x) => x.tick);
                 return <button key={i} data-k={g.kind} data-on={d ? "1" : "0"} disabled={locked} title={locked ? "From the Training Log" : undefined}
-                  aria-label={`${g.label} ${i + 1}: ${d ? "done" : "not done"}`} onClick={() => act("tick", { id: g.id, on: !d, day: on })}>{d ? "✓" : ""}</button>;
+                  aria-label={`${g.label} ${i + 1}: ${d ? "done" : "not done"}`} onClick={() => act("tick", { id: g.id, on: !d, day: on }, g.kind === "r" && h.name)}>{d ? "✓" : ""}</button>;
               })}
             </div>
           </div>
         ))}
+        {h.extras.length > 0 && (
+          <div className="hw-extras">
+            <b>Extras this week</b>
+            {h.extras.map((x, i) => (
+              <div key={x.id || "log" + i}>
+                <span><b className="hw-kind" data-k={x.kind}>{x.what}</b> {[dow(x.day, data.date), x.who].filter(Boolean).join(", ")}</span>
+                {x.id && <button className="td-link" aria-label={`Take back ${x.what}`} onClick={() => act("extra", { id: x.id, on: false })}>Undo</button>}
+              </div>
+            ))}
+          </div>
+        )}
+        <button className="hw-add" onClick={() => addExtra({ horse: h.name, day: on })}>+ Add something extra</button>
         {h.body.length > 0 && <div className="hw-row"><div><b className="hw-kind" data-k="b">Other body work</b><span>{things(h.body)}</span></div></div>}
         {h.other.length > 0 && <div className="hw-row"><div><b>Other</b><span>{things(h.other)}</span></div></div>}
         {learning.length > 0 && h.status !== "rest" && <div className="hw-row"><div><b>Still to practice this month</b><span>{learning.join(", ")}</span></div></div>}
       </div>
     </>
+  );
+}
+
+/* Something done that isn't in the ideal week, like a second lesson. */
+const EXTRAS = [["r", ["Lesson", "Training ride", "Ride", "Trail ride", "Driving", "Jumping"]], ["g", ["Poles", "Lunging", "Liberty", "Desensitizing", "Trailer loading"]],
+  ["b", ["Bemer", "Red light", "PEMF", "Massage or stretch", "Chiro"]], ["o", ["Bath", "Deep groom", "Turnout"]]];
+function AddExtra({ horse, day, today, onPick, onClose }) {
+  const [text, setText] = useState("");
+  return (
+    <div className="td-editor-bg" role="dialog" aria-label={`Add something extra for ${horse}`} onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="td-editor hw-editor hw-rider">
+        <h3>What else did {horse} do {day === today ? "today" : "on " + new Date(day + "T12:00").toLocaleDateString("en-US", { weekday: "long" })}?</h3>
+        {EXTRAS.map(([k, xs]) => <div key={k} className="hw-opts">{xs.map((x) => <button key={x} className="hw-kind" data-k={k} onClick={() => onPick(x, k === "r")}>{x}</button>)}</div>)}
+        <div className="td-form-row">
+          <input value={text} maxLength={60} onChange={(e) => setText(e.target.value)} placeholder="Something else" aria-label="Something else" />
+          <button className="td-primary" disabled={!text.trim()} onClick={() => onPick(text.trim(), /\b(ride|rode|riding|lesson)\b/i.test(text))}>Add</button>
+        </div>
+        <button className="td-link" onClick={onClose}>Cancel</button>
+      </div>
+    </div>
   );
 }
 

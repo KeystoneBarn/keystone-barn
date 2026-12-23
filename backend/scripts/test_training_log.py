@@ -1,0 +1,211 @@
+"""Run: python3 backend/scripts/test_training_log.py  (temp databases, a pretend ClickUp)"""
+import os
+import sys
+import tempfile
+from datetime import date, datetime, timedelta, timezone
+
+T = tempfile.mkdtemp()
+os.environ.update(HORSE_WEEK_DB=T + "/h.db", TODAY_DB=T + "/t.db", APPROVER_PIN="test-pin")
+os.environ.pop("CLICKUP_TOKEN", None)
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import history_live as H
+import horse_week as W
+import tasks_live
+import today_list
+import training_log as L
+
+DAY = date(2026, 12, 23)
+W.barn_today = today_list.barn_today = L.barn_today = lambda: DAY
+tasks_live.CACHE.statuses[L.LIST_ID] = ("to do", "complete")
+NOW = datetime.now(timezone.utc)
+LATER = NOW + timedelta(minutes=11)
+
+
+class R:
+    status_code = 200
+
+    def __init__(self, j=None):
+        self.j = j
+
+    def json(self):
+        return self.j
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise RuntimeError("ClickUp said no")
+
+
+class Fake:
+    """Just enough ClickUp: list, get, create, delete on one list."""
+    def __init__(self):
+        self.tasks, self.n, self.down = {}, 0, False
+
+    def put_in(self, name, day):
+        self.n += 1
+        ms = str(tasks_live._day_ms(date.fromisoformat(day)))
+        self.tasks[f"t{self.n}"] = {"id": f"t{self.n}", "name": name, "due_date": ms, "text_content": "", "custom_fields": [],
+                                    "date_created": "1000", "date_updated": "1000"}
+        return f"t{self.n}"
+
+    def get(self, url, params=None, timeout=None):
+        if self.down:
+            raise RuntimeError("offline")
+        if "/list/" in url:
+            assert url.endswith(L.LIST_ID + "/task")
+            return R({"tasks": [t for t in self.tasks.values() if params["due_date_gt"] < int(t["due_date"]) < params["due_date_lt"]], "last_page": True})
+        t = self.tasks.get(url.rsplit("/", 1)[1])
+        r = R(t)
+        r.status_code = 200 if t else 404
+        return r
+
+    def post(self, url, json=None, timeout=None):
+        assert url.endswith(f"/list/{L.LIST_ID}/task"), "only ever the Training Log"
+        assert json["status"] == "complete"
+        tid = self.put_in(json["name"], datetime.fromtimestamp(json["due_date"] / 1000, W.BARN_TZ).date().isoformat())
+        self.tasks[tid].update(text_content=json["markdown_content"], sent=json)
+        return R({"id": tid})
+
+    def delete(self, url, timeout=None):
+        del self.tasks[url.rsplit("/", 1)[1]]
+        return R({})
+
+
+cu = Fake()
+gid = lambda horse, label: next(g["id"] for h in W.payload()["horses"] if h["name"] == horse for g in h["goals"] if g["label"] == label)
+tally = lambda horse: {g["label"]: len(g["done"]) for h in W.payload()["horses"] if h["name"] == horse for g in h["goals"] if g["done"]}
+sync = lambda: L.sync_once(cu, LATER)
+names = lambda: sorted(t["name"] for t in cu.tasks.values())
+
+
+def history():
+    """What History would read back from the log."""
+    H.HISTORY.fetched_at = 1
+    H.HISTORY.by_task = {i: [{"id": i, "source": "training", "horse": t["name"].split(":")[0], "title": t["name"].split(": ", 1)[1],
+                              "when": int(t["due_date"]) + 4 * 3600_000}] for i, t in cu.tasks.items()}
+
+
+class Clock(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return datetime(2026, 12, 23, 20, tzinfo=tz)
+
+
+W.datetime = Clock
+
+# a tick waits, then becomes one tidy entry
+W.tick(W.TickBody(id=gid("DeNozzo", "Lesson"), who="Sydney", rider="Meghann", day="2026-12-22"))
+assert L.sync_once(cu, NOW + timedelta(minutes=2)) == {"written": 0, "linked": 0, "removed": 0} and not cu.tasks
+assert sync()["written"] == 1 and names() == ["DeNozzo: Lesson with Meghann"]
+sent = cu.tasks["t1"]["sent"]
+f = {x["id"]: x["value"] for x in sent["custom_fields"]}
+assert f == {L.F_ANIMAL: L.ANIMALS["DeNozzo"], L.F_RIDER: L.RIDERS["Meghann"], L.F_TYPE: "3360c35a-45c1-4e2b-adac-16ad6a313aae"}
+assert "by Sydney" in sent["markdown_content"] and H.META_SOURCE.match(sent["markdown_content"])
+assert datetime.fromtimestamp(sent["due_date"] / 1000, W.BARN_TZ).date() == date(2026, 12, 22)
+assert sync()["written"] == 0
+history()
+assert tally("DeNozzo") == {"Lesson": 1}, "its own entry isn't counted again"
+
+# a second lesson the same day is an extra: its own entry, and no goal filled
+second = W.ExtraBody(horse="DeNozzo", what="Lesson", who="Sydney", rider="Maddie", day="2026-12-22")
+W.extra(second)
+W.extra(second)
+assert sync()["written"] == 1 and "DeNozzo: Lesson with Maddie" in names()
+history()
+row = lambda horse: next(h for h in W.payload()["horses"] if h["name"] == horse)
+assert tally("DeNozzo") == {"Lesson": 1}
+assert [(x["what"], x["day"], x["who"]) for x in row("DeNozzo")["extras"]] == [("Lesson", "2026-12-22", "Maddie")]
+W.extra(W.ExtraBody(horse="Ulyssa", what="Lesson", who="Sydney", rider="Clara"))
+assert tally("Ulyssa") == {} and row("Ulyssa")["days"] == ["2026-12-23"], "worked today, practice ride still open"
+sync()
+history()
+assert tally("Ulyssa") == {} and len(row("Ulyssa")["extras"]) == 1
+W.extra(W.ExtraBody(id=row("Ulyssa")["extras"][0]["id"], on=False))
+assert sync()["removed"] == 1 and not any(x.startswith("Ulyssa") for x in names())
+# typed in, with no training type of its own: still logged, once
+W.extra(W.ExtraBody(horse="Tammy", what="obstacle course", who="Sydney"))
+sync()
+t = next(t for t in cu.tasks.values() if t["name"] == "Tammy: Obstacle course")
+assert [x["id"] for x in t["sent"]["custom_fields"]] == [L.F_ANIMAL] and sync()["written"] == 0
+# a lesson only the barn board has, past the goal, shows as an extra too
+cu.put_in("Dahlia: Lesson with Kari", "2026-12-21")
+cu.put_in("Dahlia: Lesson with Pat", "2026-12-22")
+history()
+assert tally("Dahlia") == {"Lesson": 1} and [x["who"] for x in row("Dahlia")["extras"]] == ["Pat"]
+
+# already in the log from the barn board: linked, not written twice, and counted once
+b = cu.put_in("Hugo: Lesson with Pat", "2026-12-20")
+W.tick(W.TickBody(id=gid("Hugo", "Lesson"), who="Sydney", rider="Pat", day="2026-12-20"))
+cu.put_in("Hugo: Ride with Clara", "2026-12-20")
+assert sync() == {"written": 0, "linked": 1, "removed": 0}
+history()
+assert tally("Hugo") == {"Lesson": 1, "Practice ride": 1}
+# undoing that tick never touches the board's entry
+W.tick(W.TickBody(id=gid("Hugo", "Lesson"), on=False))
+sync()
+assert b in cu.tasks
+# someone else's ride that day isn't mine
+W.tick(W.TickBody(id=gid("Hugo", "Fun ride"), who="Sydney", rider="Sydney", day="2026-12-20"))
+assert sync()["written"] == 1 and "Hugo: Fun ride with Sydney" in names()
+
+# undone after it was written: removed, unless someone worked on it
+W.tick(W.TickBody(id=gid("Linka", "Poles"), who="Clara"))
+sync()
+assert "Linka: Poles" in names()
+W.tick(W.TickBody(id=gid("Linka", "Poles"), on=False))
+assert sync()["removed"] == 1 and "Linka: Poles" not in names()
+W.tick(W.TickBody(id=gid("Linka", "Poles"), who="Clara"))
+sync()
+next(t for t in cu.tasks.values() if t["name"] == "Linka: Poles")["date_updated"] = "9000000"
+W.tick(W.TickBody(id=gid("Linka", "Poles"), on=False))
+sync()
+assert "Linka: Poles" in names()
+
+# body work: no rider, "targeted" goes in the text; pads have no type of their own
+W.tick(W.TickBody(id=gid("Mickey", "Targeted red light"), who="Sydney"))
+W.tick(W.TickBody(id=gid("Mickey", "Squishy pads"), who="Sydney"))
+sync()
+m = {t["name"]: t["sent"] for t in cu.tasks.values() if t["name"].startswith("Mickey")}
+assert set(m) == {"Mickey: Red light", "Mickey: Squishy pads"} and "Targeted red light." in m["Mickey: Red light"]["markdown_content"]
+assert [x["id"] for x in m["Mickey: Squishy pads"]["custom_fields"]] == [L.F_ANIMAL]
+
+# Qu's walk ticked on both lists is one walk
+qu = next(i for i in today_list.today_payload()["items"] if i["horse"] == "Qu")
+today_list.tick(today_list.TickBody(item_id=qu["id"], slot="Done", who="Sydney"))
+W.tick(W.TickBody(id=gid("Qu", "Walk, in hand or under saddle"), who="Sydney"))
+d = sync()
+assert (d["written"], d["linked"]) == (1, 1) and sum(n.startswith("Qu:") for n in names()) == 1
+history()
+assert tally("Qu") == {"Walk, in hand or under saddle": 1}
+
+# nothing else from the Today list goes in (turnout, medicine)
+for i in today_list.today_payload()["items"]:
+    if i["horse"] == "Mickey":
+        today_list.tick(today_list.TickBody(item_id=i["id"], slot=i["slots"][0]["slot"], who="Sydney"))
+n = len(cu.tasks)
+sync()
+assert len(cu.tasks) == n
+
+# month goals
+tr = next(x for x in W.payload()["month"] if x["title"] == "Trailer loading")["id"]
+W.month_tick(W.TickBody(id=tr, horse="Tammy", who="Sydney"))
+sync()
+assert "Tammy: Trailer loading" in names()
+
+# ClickUp down: nothing is lost, and nothing is written blind
+W.tick(W.TickBody(id=gid("Avelin", "Bemer"), who="Sydney"))
+cu.down = True
+try:
+    sync()
+    raise SystemExit("wrote without reading")
+except RuntimeError:
+    pass
+cu.down = False
+assert sync()["written"] == 1 and "Avelin: Bemer" in names()
+# a crash between writing and remembering doesn't write it twice
+con = L._db()
+con.execute("DELETE FROM hw_log WHERE src LIKE 'tick:%' AND task_id=?", (next(i for i, t in cu.tasks.items() if t["name"] == "Avelin: Bemer"),))
+con.commit()
+con.close()
+assert sync() == {"written": 0, "linked": 1, "removed": 0}
+assert not L.on(), "no token, no writing"
+print("training log: all good")

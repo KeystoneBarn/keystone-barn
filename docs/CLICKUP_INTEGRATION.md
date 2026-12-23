@@ -144,6 +144,13 @@ Approve / Reject / Approve all. On approval:
   subtask you add under a course shows as its own task instead.)
 * logged session → a completed task in the 🏇 Training Log.
 
+**Exception, no approval (Meghann, 2026-12-23):** ticks in "The horses' week", and walks
+on "Today at the barn", go to the 🏇 Training Log by themselves about 10 minutes later
+(`backend/training_log.py`). It reads the log first and links to an entry that's already
+there. Their text ends "Not checked against the barn board yet. (site tick …)"; the weekly
+barn board verifies them. `TRAINING_AUTOLOG=0` switches it off. The Health Log is never
+written this way.
+
 Unticking an approved item (also approved by you) reopens the task or deletes
 the site's own comment.
 
