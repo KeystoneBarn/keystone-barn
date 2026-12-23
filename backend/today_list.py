@@ -21,7 +21,7 @@ same way. This list is built so it can't grow into a graveyard:
 Items, schedules:
   slots     ["AM","PM"], ["Midday"], ... one tick each; [] = a single "Done".
   days      weekdays it's due (0=Mon..6=Sun); empty = every day.
-  per_week  N times a week (Mon–Sun): shows every day until done N times.
+  per_week  N times a week (Sun–Sat, like the whiteboard): shows every day until done N times.
   once_on   a one-off date.
   end_date / end_count (total ticks) / until_routine.
 
@@ -118,7 +118,7 @@ def _ticks(con, item_id, since=None, until=None):
 
 
 def _week_start(d):
-    return d - timedelta(days=d.weekday())
+    return d - timedelta(days=(d.weekday() + 1) % 7)
 
 
 def is_due(con, it, d):
@@ -295,14 +295,14 @@ def missed(day: Optional[str] = None):
     p = today_payload(d)
     miss = [{"horse": i["horse"], "text": i["text"], "slot": s["slot"]}
             for i in p["items"] for s in i["slots"] if not s["tick"]
-            and not ("week" in i and i["week"]["done"] < i["week"]["target"] and d.weekday() < 6)]
+            and not ("week" in i and i["week"]["done"] < i["week"]["target"] and d != _week_start(d) + timedelta(days=6))]
     done = sum(1 for i in p["items"] for s in i["slots"] if s["tick"])
     return {"date": p["date"], "missed": miss, "ticked": done}
 
 
 @router.get("/api/today/week")
 def week(start: Optional[str] = None):
-    """Every tick in a Mon–Sun week, for the weekly summary into ClickUp."""
+    """Every tick in a Sun–Sat week, for the weekly summary into ClickUp."""
     s = date.fromisoformat(start) if start else _week_start(barn_today())
     e = s + timedelta(days=6)
     con = _db()
