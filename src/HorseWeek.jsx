@@ -1,0 +1,361 @@
+/*
+  "The horses' week" on the Barn Board, under Today at the barn.
+
+  Four views in one box so it never fills the screen:
+    Plan      a few horses worth working today, each with a reason (horsePlan.js)
+    By horse  tap a horse: this week's goals, who did what, what's left
+    By type   tap Rides / Ground / Body / Other: every horse, most left first
+    Month     every-horse-once goals, and one horse learning one thing
+
+  Ticks save on the site (backend/horse_week.py); Training Log entries count by
+  themselves. Meghann's "Edit" (site PIN) sets each horse to Fine to ride, Check
+  with me, Walk only or Resting, and changes goals, month goals and picks.
+*/
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { HORSE_COLOR } from "./data";
+import { WhoPicker } from "./TodayBox";
+import { bodyLeft, buildPlan, left, swap, tally, why } from "./horsePlan";
+import "./horseWeek.css";
+
+const API = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.DEV)
+  ? "http://localhost:8000"
+  : "";
+const POLL_MS = 30_000;
+const PIN_KEY = "kb-today-pin";
+const PLAN_KEY = "kb-horse-plan";
+const KINDS = [["r", "Rides"], ["g", "Ground"], ["b", "Body"], ["o", "Other"]];
+const KIND_ONE = { r: "Ride", g: "Ground", b: "Body", o: "Other" };
+const STATUS = [["ok", "Fine to ride"], ["ask", "Check with me"], ["walk", "Walk only"], ["rest", "Resting"]];
+const STATUS_LINE = { ask: "Check with Meghann first.", walk: "Walk only.", rest: "Resting." };
+const STAGES = ["Learning", "Getting it", "Got it"];
+
+const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
+const getName = () => { try { return localStorage.getItem("bb-author") || ""; } catch { return ""; } };
+const saveName = (n) => { try { localStorage.setItem("bb-author", n); } catch { /* private mode */ } };
+const dow = (iso, today) => (iso === today ? "Today" : new Date(iso + "T12:00").toLocaleDateString("en-US", { weekday: "short" }));
+const nice = (iso) => new Date(iso + "T12:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+const list = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+const statusNote = (h) => (h.note && h.status === "walk" && /walk/i.test(h.note) ? h.note : [STATUS_LINE[h.status], h.note].filter(Boolean).join(" "));
+
+function Name({ name }) {
+  return <span className="hw-name"><i style={{ background: HORSE_COLOR[name] || "#8a8a8a" }} />{name}</span>;
+}
+
+export default function HorseWeek() {
+  const [data, setData] = useState(null);
+  const [err, setErr] = useState("");
+  const [tab, setTab] = useState("plan");
+  const [picked, setPicked] = useState(null);
+  const [kind, setKind] = useState("r");
+  const [who, setWho] = useState(getName);
+  const [asking, setAsking] = useState(null);
+  const [editing, setEditing] = useState(false);
+
+  const load = useCallback(() => {
+    fetch(API + "/api/horse-week")
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => { setData(d); setErr(""); })
+      .catch(() => setErr("Can't reach the site right now. The horses' week may be out of date."));
+  }, []);
+  useEffect(() => {
+    load();
+    const id = setInterval(load, POLL_MS);
+    const vis = () => document.visibilityState === "visible" && load();
+    document.addEventListener("visibilitychange", vis);
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", vis); };
+  }, [load]);
+
+  const send = useCallback(async (path, body) => {
+    try {
+      const r = await fetch(API + "/api/horse-week/" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (!r.ok) throw new Error();
+      setData(await r.json());
+      setErr("");
+    } catch {
+      setErr("That didn't save. Check the connection and try again.");
+    }
+  }, []);
+  // Ticking needs a name; ask once, then carry on with the same tap. Undo doesn't.
+  const act = (path, body) => {
+    const name = getName();             // the Today box may have set or cleared it
+    if (body.on === false || name) return send(path, { ...body, who: name || null });
+    setAsking({ path, body });
+  };
+
+  if (!data) return err ? <div className="bb-paper hw-box" style={{ "--paper": "#fffdf5" }}><p className="td-err">{err}</p></div> : null;
+  const sel = data.horses.find((h) => h.name === picked) || data.horses[0];
+  const open = (name) => { setPicked(name); setTab("horse"); };
+
+  return (
+    <div className="bb-paper hw-box" style={{ "--paper": "#fffdf5", "--tilt": "0deg" }}>
+      <span className="td-tape" aria-hidden="true" />
+      <div className="td-head">
+        <div className="bb-head">🐴 The horses' week</div>
+        <div className="td-count">{nice(data.start)} to {nice(data.end)}</div>
+      </div>
+      <div className="hw-tabs">
+        {[["plan", "Today"], ["horse", "By horse"], ["type", "By type"], ["month", "Month"]].map(([k, l]) => (
+          <button key={k} data-on={tab === k ? "1" : "0"} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>
+        ))}
+      </div>
+      {tab === "plan" && <Plan data={data} act={act} who={who} open={open} />}
+      {tab === "horse" && <ByHorse data={data} h={sel} pick={setPicked} act={act} />}
+      {tab === "type" && <ByType data={data} kind={kind} setKind={setKind} open={open} />}
+      {tab === "month" && <Month data={data} act={act} />}
+      {!data.log_live && <p className="hw-quiet">Can't read the Training Log right now, so only rides ticked here are counted.</p>}
+      {asking && (
+        <WhoPicker onCancel={() => setAsking(null)}
+          onPick={(n) => { saveName(n); setWho(n); const a = asking; setAsking(null); send(a.path, { ...a.body, who: n }); }} />
+      )}
+      {err && <p className="td-err">{err}</p>}
+      {data.editing && <div className="td-foot"><span /><button className="td-link" onClick={() => setEditing(true)}>Edit horses and goals</button></div>}
+      {editing && createPortal(<Editor data={data} setData={setData} start={sel.name} onClose={() => { setEditing(false); load(); }} />, document.body)}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ plan */
+function Plan({ data, act, who, open }) {
+  const [st, setSt] = useState(() => { const s = read(PLAN_KEY, {}); return { n: s.n || 3, day: s.day, plan: s.plan || [], skipped: s.skipped || [] }; });
+  const fresh = st.day === data.date;
+  const plan = useMemo(() => buildPlan(data, st.n, fresh ? st.plan : [], fresh ? st.skipped : []), [data, st, fresh]);
+  const keep = (x) => { const next = { ...st, day: data.date, plan, skipped: fresh ? st.skipped : [], ...x }; setSt(next); write(PLAN_KEY, next); };
+  // Remember what was offered, so a tick or a poll doesn't reshuffle the list.
+  const sig = JSON.stringify(plan);
+  useEffect(() => { if (!fresh || JSON.stringify(st.plan) !== sig) keep({}); }, [sig, fresh]);  // eslint-disable-line react-hooks/exhaustive-deps
+
+  const horse = (n) => data.horses.find((h) => h.name === n);
+  const todo = (n) => data.month.filter((m) => (m.horse ? m.horse === n && m.stage < 2 : m.horses.some((x) => x.name === n && !x.done))).map((m) => m.title.toLowerCase().replace(/meghann/g, "Meghann"));
+  const cards = plan.map((p) => { const h = horse(p.horse), g = h.goals.find((x) => x.id === p.goal); return { h, g, today: g.done.filter((d) => d.day === data.date) }; });
+  const done = cards.filter((c) => c.today.length).length + data.picks.filter((p) => p.done_day).length;
+  const total = cards.length + data.picks.length;
+  const hold = data.horses.filter((h) => h.status === "ask" || h.status === "rest");
+  const noBody = data.horses.filter((h) => !h.body.length && !h.goals.some((g) => g.kind === "b" && g.done.length)).map((h) => h.name);
+  return (
+    <>
+      <div className="hw-planhead">
+        <b>{total > 0 && done === total ? `All ${total} done. Nice work.` : `${who ? who + "'s plan" : "Plan"}: ${done} of ${total} done`}</b>
+        <span className="hw-size">Horses
+          {[2, 3, 4].map((n) => <button key={n} data-on={st.n === n ? "1" : "0"} aria-pressed={st.n === n} aria-label={`${n} horses`} onClick={() => keep({ n })}>{n}</button>)}
+        </span>
+      </div>
+      <div className="hw-cards">
+        {data.picks.map((p) => (
+          <div key={"p" + p.id} className="hw-card" data-done={p.done_day ? "1" : "0"}>
+            <div className="hw-card-top">{p.horse ? <Name name={p.horse} /> : <span />}<span className="hw-pick">Meghann's pick</span></div>
+            <h4>{p.text}</h4>
+            {p.horse && horse(p.horse).status !== "ok" && <p>{statusNote(horse(p.horse))}</p>}
+            <div className="hw-btns"><button className="hw-did" onClick={() => act("pick", { id: p.id, on: !p.done_day })}>{p.done_day ? `✓ ${p.done_by || "Done"}. Tap to undo` : "Did it"}</button></div>
+          </div>
+        ))}
+        {cards.map(({ h, g, today }, i) => {
+          const isDone = today.length > 0, logged = isDone && !today.some((d) => d.tick), extra = todo(h.name);
+          return (
+            <div key={h.name} className="hw-card" data-done={isDone ? "1" : "0"}>
+              <div className="hw-card-top"><button className="hw-plain" onClick={() => open(h.name)}><Name name={h.name} /></button><span className="hw-kind" data-k={g.kind}>{KIND_ONE[g.kind]}</span></div>
+              <h4>{g.label}</h4>
+              <p>{why(h, g)}{h.note ? ` ${h.note}` : ""}</p>
+              {!isDone && h.status === "ok" && extra.length > 0 && <p>Could add: {extra.join(", ")}.</p>}
+              {bodyLeft(h).length > 0 && <p><span className="hw-bodyleft">Body work left:</span> {bodyLeft(h).join(", ")}.</p>}
+              <div className="hw-btns">
+                {logged ? <span className="hw-logged">✓ In the Training Log</span>
+                  : <button className="hw-did" onClick={() => act("tick", { id: g.id, on: !isDone })}>{isDone ? `✓ ${today[0].who || "Done"}. Tap to undo` : "Did it"}</button>}
+                {!isDone && <button className="hw-swap" onClick={() => keep(swap(data, st.n, plan, i, fresh ? st.skipped : []))}>Swap</button>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {total === 0 && <p className="td-empty">Every horse is caught up, or already worked today.</p>}
+      {noBody.length > 0 && <p className="hw-more"><b>More time?</b> No body work yet this week: {list(noBody)}.</p>}
+      {hold.length > 0 && <div className="hw-hold"><b>Not on the list</b>{hold.map((h) => <p key={h.name}><b>{h.name}:</b> {statusNote(h)}</p>)}</div>}
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ by horse */
+const doneText = (g, today) => (g.done.length ? g.done.map((d) => [dow(d.day, today), d.who, d.what && d.what.toLowerCase()].filter(Boolean).join(", ")).join("; ") : "Not yet");
+
+function ByHorse({ data, h, pick, act }) {
+  const count = (x) => (x.status === "rest" ? "Resting" : tally(x).join(" of "));
+  const learning = data.month.filter((m) => (m.horse ? m.horse === h.name && m.stage < 2 : m.horses.some((x) => x.name === h.name && !x.done))).map((m) => m.title);
+  const things = (xs) => xs.map((x) => `${dow(x.day, data.date)}: ${x.what}`).join("; ");
+  return (
+    <>
+      <div className="hw-chips">
+        {data.horses.map((x) => (
+          <button key={x.name} data-on={x.name === h.name ? "1" : "0"} aria-pressed={x.name === h.name} onClick={() => pick(x.name)}>
+            <Name name={x.name} /><span>{x.status === "ask" ? "Check first" : count(x)}</span>
+          </button>
+        ))}
+      </div>
+      <div className="hw-one">
+        <div className="td-head"><h3>{h.name}</h3><span className="td-count">{count(h)}{h.status === "rest" ? "" : " this week"}</span></div>
+        {(h.status !== "ok" || h.note) && <p className="hw-flag">{statusNote(h)}</p>}
+        {h.goals.filter((g) => h.status !== "rest" || g.kind === "b" || g.kind === "o").map((g) => (
+          <div key={g.id} className="hw-row">
+            <div><b className="hw-kind" data-k={g.kind}>{g.label}</b><span>{g.target === 0 && !g.done.length ? "Optional" : doneText(g, data.date)}</span></div>
+            <div className="hw-pips">
+              {Array.from({ length: Math.max(g.target, g.done.length, 1) }, (_, i) => {
+                const d = g.done[i], locked = d && !g.done.some((x) => x.tick);
+                return <button key={i} data-k={g.kind} data-on={d ? "1" : "0"} disabled={locked} title={locked ? "From the Training Log" : undefined}
+                  aria-label={`${g.label} ${i + 1}: ${d ? "done" : "not done"}`} onClick={() => act("tick", { id: g.id, on: !d })}>{d ? "✓" : ""}</button>;
+              })}
+            </div>
+          </div>
+        ))}
+        {h.body.length > 0 && <div className="hw-row"><div><b className="hw-kind" data-k="b">Other body work</b><span>{things(h.body)}</span></div></div>}
+        {h.other.length > 0 && <div className="hw-row"><div><b>Other</b><span>{things(h.other)}</span></div></div>}
+        {learning.length > 0 && h.status !== "rest" && <div className="hw-row"><div><b>Still to practice this month</b><span>{learning.join(", ")}</span></div></div>}
+      </div>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ by type */
+function ByType({ data, kind, setKind, open }) {
+  const rows = data.horses.map((h) => {
+    const goals = h.goals.filter((g) => g.kind === kind);
+    const seen = kind === "b" ? h.body : kind === "o" ? h.other : [];
+    const n = goals.reduce((a, g) => a + left(g), 0);
+    const hold = h.status === "rest" || h.status === "ask" || (h.status === "walk" && kind === "r");
+    const text = hold && (kind === "r" || kind === "g") ? STATUS_LINE[h.status]
+      : [n > 0 && "Left: " + goals.filter(left).map((g) => g.label.replace(/ ride$/, "") + (left(g) > 1 ? ` ×${left(g)}` : "")).join(", "),
+         seen.map((x) => `${dow(x.day, data.date)}: ${x.what}`).join("; ")].filter(Boolean).join(" · ") || (goals.some((g) => g.target > 0) ? "All done" : "Nothing yet this week");
+    return { h, goals, text, hold: hold && (kind === "r" || kind === "g"), rank: kind === "r" || kind === "g" ? n : n || (seen.length ? 0 : 1) };
+  }).sort((a, b) => (a.hold - b.hold) || (b.rank - a.rank));
+  return (
+    <>
+      <div className="hw-types">{KINDS.map(([k, l]) => <button key={k} data-k={k} data-on={kind === k ? "1" : "0"} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>)}</div>
+      {rows.map(({ h, goals, text, hold }) => (
+        <button key={h.name} className="hw-trow" onClick={() => open(h.name)}>
+          <span><Name name={h.name} /><span className="hw-sub" data-hold={hold ? "1" : "0"}>{text}</span></span>
+          {!hold && <span className="hw-dots" aria-hidden="true">{goals.flatMap((g) => Array.from({ length: g.target }, (_, i) => i < g.done.length)).sort((x, y) => y - x).map((on, i) => <i key={i} data-k={kind} data-on={on ? "1" : "0"} />)}</span>}
+        </button>
+      ))}
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ month */
+function Month({ data, act }) {
+  if (!data.month.length) return <p className="td-empty">No goals for this month yet.</p>;
+  return data.month.map((m) => (
+    <div key={m.id} className="hw-month">
+      <div className="td-head"><h3>{m.horse ? `${m.horse}: ${m.title.toLowerCase()}` : m.title}</h3>{!m.horse && <span className="td-count">{m.horses.filter((h) => h.done).length} of {m.horses.length}</span>}</div>
+      {m.note && <p>{m.note}</p>}
+      <div className="hw-opts">
+        {m.horse
+          ? STAGES.map((s, i) => <button key={s} data-on={m.stage === i ? "1" : "0"} aria-pressed={m.stage === i} onClick={() => act("month", { id: m.id, stage: i })}>{s}</button>)
+          : m.horses.map((h) => <button key={h.name} data-on={h.done ? "1" : "0"} aria-pressed={h.done} title={h.who || undefined} onClick={() => act("month", { id: m.id, horse: h.name, on: !h.done })}>{h.done ? "✓ " : ""}{h.name}</button>)}
+      </div>
+    </div>
+  ));
+}
+
+/* ------------------------------------------------------------------ editor (PIN) */
+function Editor({ data, setData, start, onClose }) {
+  const [pin, setPin] = useState(() => { try { return sessionStorage.getItem(PIN_KEY) || ""; } catch { return ""; } });
+  const [ok, setOk] = useState(false);
+  const [err, setErr] = useState("");
+  const [saved, setSaved] = useState("");
+  const [name, setName] = useState(start);
+  const h = data.horses.find((x) => x.name === name);
+  const [note, setNote] = useState(h.note || "");
+  const [goal, setGoal] = useState({ label: "", kind: "r" });
+  const [month, setMonth] = useState({ title: "", horse: "" });
+  const [pick, setPick] = useState({ text: "", horse: "" });
+
+  const unlock = useCallback(async (p) => {
+    setErr("");
+    try {
+      const r = await fetch(API + "/api/today/pin", { method: "POST", headers: { "X-Pin": p } });
+      if (!r.ok) throw new Error(r.status === 401 ? "Wrong PIN." : "Can't open editing right now.");
+      setOk(true);
+      try { sessionStorage.setItem(PIN_KEY, p); } catch { /* */ }
+    } catch (e) { setErr(e.message); }
+  }, []);
+  useEffect(() => { if (pin) unlock(pin); }, []);  // eslint-disable-line react-hooks/exhaustive-deps
+
+  const call = async (path, method, body, msg) => {
+    setErr(""); setSaved("");
+    try {
+      const r = await fetch(API + "/api/horse-week/" + path, { method, headers: { "Content-Type": "application/json", "X-Pin": pin }, body: body ? JSON.stringify(body) : undefined });
+      if (!r.ok) throw new Error();
+      setData(await r.json());
+      setSaved(msg);
+      return true;
+    } catch { setErr("Didn't save. Try again."); return false; }
+  };
+  const choose = (n) => { setName(n); setNote(data.horses.find((x) => x.name === n).note || ""); setSaved(""); };
+  const target = (g, d) => call(`goals/${g.id}`, "PUT", { horse: h.name, label: g.label, kind: g.kind, target: g.target + d }, `Saved: ${h.name}, ${g.label} ${g.target + d ? `${g.target + d}× a week` : "optional"}.`);
+  const horses = data.horses.map((x) => x.name);
+
+  return (
+    <div className="td-editor-bg" role="dialog" aria-label="Edit horses and goals">
+      <div className="td-editor hw-editor">
+        <div className="td-ed-head"><h3>Edit horses and goals</h3><button className="td-link" onClick={onClose}>Done</button></div>
+        {!ok ? (
+          <div className="td-form-row">
+            <input type="password" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value)} placeholder="PIN" aria-label="PIN" onKeyDown={(e) => e.key === "Enter" && unlock(pin)} />
+            <button className="td-primary" onClick={() => unlock(pin)}>Open</button>
+          </div>
+        ) : (
+          <>
+            <p className="hw-saved" role="status">{saved || "Changes save as you tap, on every screen."}</p>
+            <div className="hw-opts">{data.horses.map((x) => <button key={x.name} data-on={x.name === name ? "1" : "0"} aria-pressed={x.name === name} onClick={() => choose(x.name)}>{x.name}</button>)}</div>
+            <section className="td-ed-sec">
+              <h4>{h.name} right now</h4>
+              <div className="hw-status">{STATUS.map(([k, l]) => <button key={k} data-on={h.status === k ? "1" : "0"} aria-pressed={h.status === k} onClick={() => call(`horses/${h.name}`, "PUT", { status: k, note }, `Saved: ${h.name}, ${l.toLowerCase()}.`)}>{l}</button>)}</div>
+              <div className="td-form-row">
+                <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note staff will see (optional)" aria-label={`Note for ${h.name}`} />
+                <button className="td-primary" disabled={note.trim() === (h.note || "")} onClick={() => call(`horses/${h.name}`, "PUT", { status: h.status, note }, `Saved: ${h.name}'s note.`)}>Save note</button>
+              </div>
+            </section>
+            <section className="td-ed-sec">
+              <h4>{h.name}'s ideal week</h4>
+              {h.goals.map((g) => (
+                <div key={g.id} className="hw-egoal">
+                  <b className="hw-kind" data-k={g.kind}>{g.label}</b>
+                  <span>
+                    <button aria-label={`One fewer ${g.label}`} disabled={g.target <= 0} onClick={() => target(g, -1)}>−</button>
+                    <em>{g.target ? `${g.target}×` : "Optional"}</em>
+                    <button aria-label={`One more ${g.label}`} disabled={g.target >= 7} onClick={() => target(g, 1)}>+</button>
+                    <button className="td-link" onClick={() => call(`goals/${g.id}/off`, "POST", null, `Took ${g.label} off ${h.name}'s week.`)}>Take off</button>
+                  </span>
+                </div>
+              ))}
+              <div className="td-form-row">
+                <select value={goal.kind} onChange={(e) => setGoal({ ...goal, kind: e.target.value })} aria-label="Type">{KINDS.map(([k]) => <option key={k} value={k}>{KIND_ONE[k]}</option>)}</select>
+                <input value={goal.label} onChange={(e) => setGoal({ ...goal, label: e.target.value })} placeholder="Add a goal, like Body work" aria-label="New weekly goal" />
+                <button className="td-primary" disabled={!goal.label.trim()} onClick={async () => { if (await call("goals", "POST", { horse: h.name, ...goal, target: 1 }, `Added ${goal.label} for ${h.name}.`)) setGoal({ ...goal, label: "" }); }}>Add</button>
+              </div>
+            </section>
+            <section className="td-ed-sec">
+              <h4>This month</h4>
+              {data.month.map((m) => <div key={m.id} className="hw-egoal"><b>{m.title}</b><span><em>{m.horse || (m.picked.length ? `${m.picked.length} horses` : "Every horse")}</em><button className="td-link" onClick={() => call(`month-goals/${m.id}/off`, "POST", null, `Took ${m.title} off.`)}>Take off</button></span></div>)}
+              <div className="td-form-row">
+                <select value={month.horse} onChange={(e) => setMonth({ ...month, horse: e.target.value })} aria-label="Who it's for"><option value="">Every horse</option>{horses.map((x) => <option key={x}>{x}</option>)}</select>
+                <input value={month.title} onChange={(e) => setMonth({ ...month, title: e.target.value })} placeholder="Add a goal, like Trailer loading" aria-label="New month goal" />
+                <button className="td-primary" disabled={!month.title.trim()} onClick={async () => { if (await call("month-goals", "POST", { title: month.title, horse: month.horse || null }, `Added ${month.title}.`)) setMonth({ title: "", horse: "" }); }}>Add</button>
+              </div>
+            </section>
+            <section className="td-ed-sec">
+              <h4>Your picks</h4>
+              <p className="td-hint">These go at the top of everyone's plan until someone does them.</p>
+              {data.picks.map((p) => <div key={p.id} className="hw-egoal"><b>{p.horse ? `${p.horse}: ` : ""}{p.text}</b><span><button className="td-link" onClick={() => call(`picks/${p.id}/off`, "POST", null, "Took it off.")}>Take off</button></span></div>)}
+              <div className="td-form-row">
+                <select value={pick.horse} onChange={(e) => setPick({ ...pick, horse: e.target.value })} aria-label="Horse"><option value="">No horse</option>{horses.map((x) => <option key={x}>{x}</option>)}</select>
+                <input value={pick.text} onChange={(e) => setPick({ ...pick, text: e.target.value })} placeholder="Something to do next" aria-label="New pick" />
+                <button className="td-primary" disabled={!pick.text.trim()} onClick={async () => { if (await call("picks", "POST", { text: pick.text, horse: pick.horse || null }, "Added to the top of the plan.")) setPick({ text: "", horse: "" }); }}>Add</button>
+              </div>
+            </section>
+          </>
+        )}
+        {err && <p className="td-err">{err}</p>}
+      </div>
+    </div>
+  );
+}

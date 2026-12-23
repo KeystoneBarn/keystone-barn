@@ -34,7 +34,7 @@ function HorseChip({ name }) {
   return <span className="td-horse"><i style={{ background: HORSE_COLOR[name] || "#8a8a8a" }} />{name}</span>;
 }
 
-function WhoPicker({ onPick, onCancel }) {
+export function WhoPicker({ onPick, onCancel }) {
   const [other, setOther] = useState("");
   return (
     <div className="td-who" role="dialog" aria-label="Who's ticking?">

@@ -1,0 +1,20 @@
+{
+  "horses": {
+    "Hugo":        {"goals": [["Training ride","r",1],["Lesson","r",1],["Practice ride","r",1],["Fun ride","r",1],["Poles","g",2],["Bemer","b",1],["Targeted red light","b",2],["Massage or stretch","b",1],["PEMF","b",0],["Squishy pads","b",0]]},
+    "DeNozzo":     {"goals": [["Training ride","r",1],["Lesson","r",1],["Practice ride","r",1],["Fun ride","r",1],["Poles","g",2],["Bemer","b",1],["Targeted red light","b",2],["Massage or stretch","b",1],["PEMF","b",0],["Squishy pads","b",0]]},
+    "Dahlia":      {"goals": [["Training ride","r",1],["Lesson","r",1],["Practice ride","r",1],["Fun ride","r",1],["Poles","g",2],["Bemer","b",1],["Targeted red light","b",2],["Massage or stretch","b",1],["PEMF","b",0],["Squishy pads","b",0]]},
+    "Ratatouille": {"goals": [["Training ride","r",1],["Lesson","r",1],["Practice ride","r",1],["Fun ride","r",1],["Poles","g",2],["Bemer","b",1],["Targeted red light","b",2],["Massage or stretch","b",1],["PEMF","b",0],["Squishy pads","b",0]]},
+    "Stendahl":    {"goals": [["Training ride","r",1],["Practice ride","r",1],["Fun ride","r",1],["Poles","g",2],["Bemer","b",1],["Targeted red light","b",2],["Massage or stretch","b",1],["PEMF","b",0],["Squishy pads","b",0]]},
+    "Avelin":      {"goals": [["Training ride","r",1],["Lesson","r",1],["Practice ride","r",1],["Fun ride","r",1],["Poles","g",2],["Bemer","b",1],["Targeted red light","b",2],["Massage or stretch","b",1],["PEMF","b",0],["Squishy pads","b",0]]},
+    "Linka":       {"goals": [["Training ride","r",1],["Practice ride","r",1],["Fun ride","r",1],["Poles","g",2],["Bemer","b",1],["Targeted red light","b",2],["Massage or stretch","b",1],["PEMF","b",0],["Squishy pads","b",0]]},
+    "Ulyssa":      {"goals": [["Training ride","r",1],["Practice ride","r",1],["Fun ride","r",1],["Poles","g",2],["Bemer","b",1],["Targeted red light","b",2],["Massage or stretch","b",1],["PEMF","b",0],["Squishy pads","b",0]]},
+    "Tammy":       {"goals": [["Fun ride","r",2],["Poles","g",2],["Bemer","b",1],["Targeted red light","b",2],["Massage or stretch","b",1],["PEMF","b",0],["Squishy pads","b",0]]},
+    "Mickey":      {"status": "rest", "note": "Her care is on Today at the barn.", "goals": [["Fun ride","r",2],["Poles","g",2],["Bemer","b",1],["Targeted red light","b",2],["Massage or stretch","b",1],["PEMF","b",0],["Squishy pads","b",0]]},
+    "Qu":          {"status": "walk", "note": "Walk only, 15 minutes.", "goals": [["Walk, in hand or under saddle","g",5],["Bemer","b",1],["Targeted red light","b",2],["Massage or stretch","b",1],["PEMF","b",0],["Squishy pads","b",0]]}
+  },
+  "month": [
+    {"title": "Trailer loading", "note": "Every horse, once this month. Tap a horse when it goes well.", "horses": []},
+    {"title": "Desensitizing with Meghann", "note": "One horse at a time.", "horses": ["Dahlia","DeNozzo","Ratatouille","Qu","Stendahl"]},
+    {"title": "Mounting block game", "horse": "DeNozzo"}
+  ]
+}

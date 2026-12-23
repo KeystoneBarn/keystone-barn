@@ -37,6 +37,7 @@ import medical_live
 import history_live
 from checklist import router as checklist_router
 from today_list import router as today_router
+from horse_week import router as horse_week_router
 from checklist import json_vet_visits as checklist_json_vet_visits
 
 app = FastAPI(title="Horse Locations")
@@ -612,6 +613,7 @@ def remove_note(note_id: int):
 # Shared checklists (/checklist/<id>); must be registered before the "/" mount.
 app.include_router(checklist_router)
 app.include_router(today_router)
+app.include_router(horse_week_router)
 from tag_list import router as tag_router
 app.include_router(tag_router)
 
