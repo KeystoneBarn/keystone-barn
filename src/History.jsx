@@ -17,6 +17,7 @@ import { HORSE_COLOR } from "./data";
 import logoIcon from "./img/keystone-barn-logo-icon.png";
 import { People, Person } from "./Person";
 import { WhoPicker } from "./TodayBox";
+import { AttachBar, FileList } from "./Attach";
 import "./history.css";
 
 const API = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.DEV)
@@ -174,6 +175,7 @@ function Post({ p, q, onPhoto }) {
         </div>
       )}
       {p.text && <p className="hi-text"><Highlight text={p.text} q={q} /></p>}
+      {p.files?.length > 0 && <div className="hi-files"><FileList files={p.files} /></div>}
       {p.replies.length > 0 && (
         <div className="hi-replies">
           {p.replies.map((r, i) => (
@@ -198,24 +200,30 @@ function Post({ p, q, onPhoto }) {
 /* ------------------------------------------------------------ notes box
    Paste a bunch of notes at once. They show here right away as one post; the
    barn-feed-filer task sorts them by horse later (backend/barn_notes.py). */
-const NAME_KEY = "bb-author", DRAFT_KEY = "kb-notes-draft";
+const NAME_KEY = "bb-author", DRAFT_KEY = "kb-notes-draft", FILES_KEY = "kb-notes-files";
 const stored = (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
 const store = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* private mode */ } };
 
+// Files of an unfinished note. The site clears ones nobody posted after a day, so don't offer older ones.
+const draftFiles = () => { try { const d = JSON.parse(stored(FILES_KEY)); return Date.now() - d.at < 20 * 3600e3 ? d.files : []; } catch { return []; } };
+
 function NotesBox({ onPosted }) {
   const [text, setText] = useState(() => stored(DRAFT_KEY));
-  const [open, setOpen] = useState(() => !!stored(DRAFT_KEY));
+  const [files, setFiles] = useState(draftFiles);
+  const [adding, setAdding] = useState(false);
+  const [open, setOpen] = useState(() => !!stored(DRAFT_KEY) || draftFiles().length > 0);
   const [who, setWho] = useState(() => stored(NAME_KEY));
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const change = (v) => { setText(v); store(DRAFT_KEY, v); };
+  useEffect(() => { store(FILES_KEY, files.length ? JSON.stringify({ at: Date.now(), files }) : ""); }, [files]);
   const send = async (name) => {
     setBusy(true); setMsg("");
     try {
-      const r = await fetch(API + "/api/history/notes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, author: name }) });
+      const r = await fetch(API + "/api/history/notes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, author: name, files: files.map((f) => f.id) }) });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail);
-      change(""); setOpen(false); setMsg("Posted. It gets sorted by horse in the next couple of hours.");
+      change(""); setFiles([]); setOpen(false); setMsg("Posted. It gets sorted by horse in the next couple of hours.");
       onPosted();
     } catch (e) { setMsg((e instanceof TypeError ? "" : e.message) || "Didn't post. Your note is still here, so try again."); }
     setBusy(false);
@@ -232,12 +240,13 @@ function NotesBox({ onPosted }) {
       <p>Put everything in at once, any horses. It shows here right away and gets sorted by horse later.</p>
       <textarea id="hi-notes-text" rows={6} maxLength={8000} value={text} onChange={(e) => change(e.target.value)}
         placeholder="Mickey's right hind was turning in more today. Clara rode Hugo and he looked soft." />
+      <AttachBar files={files} onChange={setFiles} onBusy={setAdding} />
       {asking
         ? <WhoPicker title="Who are these from?" onPick={(n) => { store(NAME_KEY, n); setWho(n); setAsking(false); if (!who) send(n); }} onCancel={() => setAsking(false)} />
         : (
           <div className="hi-notes-row">
-            <button className="hi-notes-post" disabled={busy || !text.trim()} onClick={() => (who ? send(who) : setAsking(true))}>{busy ? "Posting…" : "Post"}</button>
-            <button className="hi-link" onClick={() => setOpen(false)}>Close</button>
+            <button className="hi-notes-post" disabled={busy || adding || !(text.trim() || files.length)} onClick={() => (who ? send(who) : setAsking(true))}>{busy ? "Posting…" : "Post"}</button>
+            <button className="hi-link" disabled={adding} onClick={() => setOpen(false)}>Close</button>
             {who && <span>From <Person name={who} /> <button className="hi-link" onClick={() => setAsking(true)}>Change</button></span>}
           </div>
         )}

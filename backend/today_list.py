@@ -43,6 +43,7 @@ from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel
 
 import approvals
+import note_files
 
 router = APIRouter()
 DB_PATH = os.environ.get("TODAY_DB", os.path.join(os.path.dirname(__file__), "data", "today.db"))
@@ -213,14 +214,14 @@ def today_payload(d=None):
     d = d or barn_today()
     ds = d.isoformat()
     con = _db()
-    out = []
+    out, files = [], note_files.by_owner()
     for r in con.execute("SELECT * FROM today_items WHERE status='active' ORDER BY sort, id"):
         it = _item(r)
         if not is_due(con, it, d):
             continue
         ticks = {t["slot"]: t for t in _ticks(con, it["id"], ds, ds)}
         row = {
-            "id": it["id"], "horse": it["horse"], "text": it["text"], "note": it["note"],
+            "id": it["id"], "horse": it["horse"], "text": it["text"], "note": it["note"], "files": files.get(f"today:{it['id']}", []),
             "slots": [{"slot": s, "tick": ({"who": ticks[s]["who"], "at": ticks[s]["at"], "via": ticks[s]["via"]}
                                            if s in ticks else None)} for s in _slots(it)],
             "ends": _ends_label(con, it),
@@ -370,9 +371,10 @@ def list_items(x_pin: Optional[str] = Header(None)):
     _need_pin(x_pin)
     d = barn_today()
     con = _db()
-    items = []
+    items, files = [], note_files.by_owner()
     for r in con.execute("SELECT * FROM today_items WHERE status IN ('active','draft') ORDER BY status DESC, sort, id"):
         it = _item(r)
+        it["files"] = files.get(f"today:{it['id']}", [])
         it["due_today"] = is_due(con, it, d)
         it["routine"] = _routine_flag(con, it, d)
         it["ends"] = _ends_label(con, it)
@@ -422,6 +424,7 @@ def move_off(item_id: int, x_pin: Optional[str] = Header(None)):
     con.execute("UPDATE today_items SET status='done', updated_at=? WHERE id=?", (_now(), item_id))
     con.commit()
     con.close()
+    note_files.unlink(f"today:{item_id}")
     return list_items(x_pin)
 
 
@@ -482,6 +485,7 @@ def _next_sort(con):
 
 class DumpBody(BaseModel):
     text: str
+    files: List[str] = []           # ids from note_files.py; they go with the first line
 
 
 @router.post("/api/today/dump")
@@ -489,15 +493,18 @@ def dump(body: DumpBody, x_pin: Optional[str] = Header(None)):
     """Turn a brain dump into DRAFT items. Nothing shows to staff until approved."""
     _need_pin(x_pin)
     lines = [l for l in body.text.splitlines() if l.strip()][:30]
-    con = _db()
+    con, made = _db(), []
     for l in lines:
         g = guess(l)
-        con.execute("""INSERT INTO today_items (horse,text,slots,days,per_week,once_on,end_date,until_routine,status,sort,start,created_at,updated_at)
+        cur = con.execute("""INSERT INTO today_items (horse,text,slots,days,per_week,once_on,end_date,until_routine,status,sort,start,created_at,updated_at)
                        VALUES (?,?,?,?,?,?,?,?,'draft',?,?,?,?)""",
                     (g["horse"], g["text"], json.dumps(g["slots"]), json.dumps(g["days"]), g["per_week"], g["once_on"],
                      g["end_date"], 1 if g["until_routine"] else 0, _next_sort(con), barn_today().isoformat(), _now(), _now()))
+        made.append(cur.lastrowid)
     con.commit()
     con.close()
+    if made:
+        note_files.link(body.files, f"today:{made[0]}")
     return list_items(x_pin)
 
 

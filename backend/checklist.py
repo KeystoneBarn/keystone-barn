@@ -252,7 +252,6 @@ def post_summary(list_id: str, body: PostIn):
 @router.get("/api/appt-media/{task_id}/{att_id}")
 def appt_media(task_id: str, att_id: str, request: Request):
     """Stream one photo/video from a Health Log task (Range-aware, for iPhone video)."""
-    import requests
     if not task_id.isalnum():
         raise HTTPException(404)
     try:
@@ -261,6 +260,12 @@ def appt_media(task_id: str, att_id: str, request: Request):
         url, mime = None, None
     if not url:
         raise HTTPException(404, "No such photo or video")
+    return stream_media(url, mime, request)
+
+
+def stream_media(url, mime, request):
+    """Pass a ClickUp file through, a piece at a time, honoring Range."""
+    import requests
     headers = {}
     if request.headers.get("range"):
         headers["Range"] = request.headers["range"]

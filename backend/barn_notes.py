@@ -7,7 +7,7 @@ staff see them, and the barn-feed-filer task sorts them a bit later: one post
 per horse, rides onto that day's session, health news drafted for her OK.
 
 GET    /api/history/notes             notes nobody has sorted yet, oldest first
-POST   /api/history/notes             {text, author}
+POST   /api/history/notes             {text, author, files}   files: ids from note_files.py
 POST   /api/history/notes/{id}/filed  the filer, once every piece is saved
 DELETE /api/history/notes/{id}        take down one that isn't sorted yet
 
@@ -19,11 +19,12 @@ import os
 import re
 import sqlite3
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import List
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+import note_files
 from today_list import BARN_TZ
 
 log = logging.getLogger("barn-notes")
@@ -55,13 +56,15 @@ def _waiting():
     con = _db()
     rows = con.execute("SELECT * FROM barn_notes WHERE filed_at IS NULL AND removed_at IS NULL ORDER BY id").fetchall()
     con.close()
+    files = note_files.by_owner()
     return [{"id": r["id"], "text": r["text"], "author": r["author"], "created": r["created"],
-             "day": r["created"][:10]} for r in rows]
+             "day": r["created"][:10], "files": files.get(f"note:{r['id']}", [])} for r in rows]
 
 
 class NewNote(BaseModel):
-    text: str
+    text: str = ""
     author: str
+    files: List[str] = []
 
 
 @router.get("/api/history/notes")
@@ -72,18 +75,21 @@ def list_notes():
 @router.post("/api/history/notes")
 def add_note(b: NewNote):
     text, author = b.text.strip(), b.author.strip()[:40]
-    if not text or not author:
+    if not (text or b.files) or not author:
         raise HTTPException(400, "Write a note and say who it's from")
     if len(text) > MAX_CHARS:
         raise HTTPException(400, "That's too long for one post. Split it in two.")
     con = _db()
-    same = con.execute("SELECT id FROM barn_notes WHERE text=? AND author=? AND filed_at IS NULL AND removed_at IS NULL",
-                       (text, author)).fetchone()       # a double tap, or a retry on bad wifi
+    # A double tap, or a retry on bad wifi: the same words, or for photos with no words, the same photos.
+    same = next((r for r in con.execute("SELECT id FROM barn_notes WHERE text=? AND author=? AND filed_at IS NULL AND removed_at IS NULL",
+                                        (text, author)).fetchall()
+                 if text or {f["id"] for f in note_files.by_owner().get(f"note:{r['id']}", [])} & set(b.files)), None)
     nid = same["id"] if same else con.execute(
         "INSERT INTO barn_notes (text, author, created) VALUES (?,?,?)",
         (text, author, _now().isoformat(timespec="seconds"))).lastrowid
     con.commit()
     con.close()
+    note_files.link(b.files, f"note:{nid}")
     return {"id": nid}
 
 
@@ -100,12 +106,17 @@ def _close(nid, column):
 
 @router.post("/api/history/notes/{nid}/filed")
 def mark_filed(nid: int):
+    left = note_files.unplaced(nid)
+    if left:
+        raise HTTPException(409, "Not placed yet: " + ", ".join(f"{f['name']} ({f['id']})" for f in left))
     return _close(nid, "filed_at")
 
 
 @router.delete("/api/history/notes/{nid}")
 def take_down(nid: int):
-    return _close(nid, "removed_at")
+    done = _close(nid, "removed_at")
+    note_files.unlink(f"note:{nid}")
+    return done
 
 
 def posts():

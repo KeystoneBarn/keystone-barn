@@ -41,6 +41,7 @@ from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel
 
 import approvals
+import note_files
 import today_list
 from today_list import BARN_TZ, _need_pin, _now, barn_today
 
@@ -192,7 +193,7 @@ def _count(goals, ticks, entries, walks):
     by_id = {g["id"]: g for g in goals}
     for t in ticks:
         if t["goal_id"] in done:
-            done[t["goal_id"]].append({"day": t["day"], "tick": t["id"], "linked": t["linked"], "note": t["note"],
+            done[t["goal_id"]].append({"day": t["day"], "tick": t["id"], "linked": t["linked"], "note": t["note"], "files": t["files"],
                                        "who": t["rider"] or (None if by_id[t["goal_id"]]["kind"] == "r" else t["who"])})
     # Walk goals: one per day, whichever place it was written down.
     for g in goals:
@@ -257,6 +258,9 @@ def payload():
                                              LEFT JOIN hw_log l ON l.src = 'tick:' || t.id
                                              WHERE undone_at IS NULL AND day BETWEEN ? AND ? ORDER BY t.at""",
                                           (ws.isoformat(), we.isoformat()))]
+    files = note_files.by_owner()
+    for t in ticks:
+        t["files"] = files.get(f"tick:{t['id']}", [])
     state = {r["horse"]: r for r in con.execute("SELECT * FROM hw_horses")}
     horses = []
     for h in HORSES:
@@ -266,7 +270,7 @@ def payload():
         for g in goals:
             g["done"] = done[g["id"]]
         s = state.get(h)
-        extras = [{"id": x["id"], "day": x["day"], "what": x["what"], "kind": x["kind"], "note": x["note"], "who": x["rider"] or (None if x["kind"] == "r" else x["who"])}
+        extras = [{"id": x["id"], "day": x["day"], "what": x["what"], "kind": x["kind"], "note": x["note"], "files": files.get(f"extra:{x['id']}", []), "who": x["rider"] or (None if x["kind"] == "r" else x["who"])}
                   for x in con.execute("SELECT * FROM hw_extras WHERE horse=? AND undone_at IS NULL AND day BETWEEN ? AND ? ORDER BY day, id",
                                        (h, ws.isoformat(), we.isoformat()))]
         extras += [{**x, "kind": kind_of(x["what"])} for x in loose if kind_of(x["what"]) in "rg"]
@@ -313,6 +317,7 @@ class TickBody(BaseModel):
     day: Optional[str] = None       # a day earlier this week; today if left out
     rider: Optional[str] = None     # who rode, when that isn't who ticked
     note: Optional[str] = None
+    files: List[str] = []           # ids from note_files.py
     on: bool = True
 
 
@@ -348,7 +353,7 @@ def _day(con, day):
 @router.post("/api/horse-week/tick")
 def tick(b: TickBody):
     """on: one more done, today or on an earlier day this week. off: undo this goal's latest tick this week."""
-    con = _db()
+    con, made = _db(), None
     g = _row(con, "hw_goals", b.id)
     d = barn_today()
     ws = week_start(d).isoformat()
@@ -358,11 +363,15 @@ def tick(b: TickBody):
         if n < max(1, g["target"]):
             con.execute("INSERT INTO hw_ticks (goal_id,day,who,at,rider,note) VALUES (?,?,?,?,?,?)",
                         (b.id, day, _who(b.who), _now(), b.rider if b.rider in RIDERS else None, _note(b.note)))
+            made = con.execute("SELECT last_insert_rowid()").fetchone()[0]
     else:
-        con.execute("""UPDATE hw_ticks SET undone_at=? WHERE id=(SELECT MAX(id) FROM hw_ticks
-                       WHERE goal_id=? AND undone_at IS NULL AND day>=?)""", (_now(), b.id, ws))
+        last = con.execute("SELECT MAX(id) FROM hw_ticks WHERE goal_id=? AND undone_at IS NULL AND day>=?", (b.id, ws)).fetchone()[0]
+        con.execute("UPDATE hw_ticks SET undone_at=? WHERE id=?", (_now(), last))
+        note_files.unlink(f"tick:{last}")
     con.commit()
     con.close()
+    if made:
+        note_files.link(b.files, f"tick:{made}")
     return payload()
 
 
@@ -374,14 +383,16 @@ class ExtraBody(BaseModel):
     who: Optional[str] = None
     rider: Optional[str] = None
     note: Optional[str] = None
+    files: List[str] = []
     on: bool = True
 
 
 @router.post("/api/horse-week/extra")
 def extra(b: ExtraBody):
-    con = _db()
+    con, made = _db(), None
     if not b.on:
         con.execute("UPDATE hw_extras SET undone_at=? WHERE id=? AND undone_at IS NULL", (_now(), b.id))
+        note_files.unlink(f"extra:{b.id}")
     else:
         day = _day(con, b.day)
         what = re.sub(r"\s+", " ", b.what or "").strip()[:60]
@@ -394,8 +405,11 @@ def extra(b: ExtraBody):
         if rider not in same and len(same) < 5:         # a double tap adds nothing
             con.execute("INSERT INTO hw_extras (horse,what,kind,day,who,rider,at,note) VALUES (?,?,?,?,?,?,?,?)",
                         (*row, _who(b.who), rider, _now(), _note(b.note)))
+            made = con.execute("SELECT last_insert_rowid()").fetchone()[0]
     con.commit()
     con.close()
+    if made:
+        note_files.link(b.files, f"extra:{made}")
     return payload()
 
 
@@ -403,6 +417,7 @@ class NoteBody(BaseModel):
     tick: Optional[int] = None      # one of these two
     extra: Optional[int] = None
     note: Optional[str] = None      # empty takes the note off
+    files: List[str] = []           # added to what's there
 
 
 @router.post("/api/horse-week/note")
@@ -416,6 +431,7 @@ def set_note(b: NoteBody):
     con.close()
     if not n:
         raise HTTPException(404, "That was undone, or isn't from this week")
+    note_files.link(b.files, f"tick:{b.tick}" if b.tick else f"extra:{b.extra}")
     return payload()
 
 

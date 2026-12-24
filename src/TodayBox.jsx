@@ -15,6 +15,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { HORSE_COLOR } from "./data";
 import { Person } from "./Person";
+import { AttachBar, FileList } from "./Attach";
 import "./today.css";
 
 const API = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.DEV)
@@ -125,6 +126,7 @@ export default function TodayBox() {
                     {it.ends && <span>{it.ends}</span>}
                   </div>
                 )}
+                <FileList files={it.files} />
               </div>
               <div className="td-slots">
                 {it.slots.map((s) => (
@@ -256,6 +258,8 @@ function TodayEditor({ onClose }) {
   const [list, setList] = useState(null);
   const [err, setErr] = useState("");
   const [dumpText, setDumpText] = useState("");
+  const [dumpFiles, setDumpFiles] = useState([]);
+  const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState(null);     // item id being edited, or "new"
 
   const call = useCallback(async (path, method = "GET", body, usePin = pin) => {
@@ -305,7 +309,9 @@ function TodayEditor({ onClose }) {
               <h4>Brain dump</h4>
               <p className="td-hint">One thing per line, like "Mickey midday gabapentin 5 caps" or "Qu hand walk 15 min 5x/week". They become drafts: nobody sees them until you approve each one.</p>
               <textarea value={dumpText} onChange={(e) => setDumpText(e.target.value)} rows={4} aria-label="Brain dump" />
-              <button className="td-primary" disabled={!dumpText.trim()} onClick={async () => { if (await run(call("/api/today/dump", "POST", { text: dumpText }))) setDumpText(""); }}>Make drafts</button>
+              <AttachBar files={dumpFiles} onChange={setDumpFiles} onBusy={setAdding} />
+              {dumpFiles.length > 0 && <p className="td-hint">These go with the first line. For another line, make its draft separately.</p>}
+              <button className="td-primary" disabled={adding || !dumpText.trim()} onClick={async () => { if (await run(call("/api/today/dump", "POST", { text: dumpText, files: dumpFiles.map((f) => f.id) }))) { setDumpText(""); setDumpFiles([]); } }}>Make drafts</button>
             </section>
 
             {drafts.length > 0 && (
@@ -318,7 +324,7 @@ function TodayEditor({ onClose }) {
                         onSave={async (b) => { if (await run(call(`/api/today/items/${it.id}`, "PUT", { ...b, status: "active" }))) setOpen(null); }} />
                     ) : (
                       <>
-                        <div><HorseChip name={it.horse} /> <b>{it.text}</b><div className="td-sub"><span>{summary(it)}</span></div></div>
+                        <div><HorseChip name={it.horse} /> <b>{it.text}</b><div className="td-sub"><span>{summary(it)}</span></div><FileList files={it.files} /></div>
                         <div className="td-ed-btns">
                           <button className="td-primary" onClick={() => run(call(`/api/today/items/${it.id}`, "PUT", { ...it, status: "active" }))}>Approve</button>
                           <button className="td-link" onClick={() => setOpen(it.id)}>Fix</button>

@@ -17,7 +17,8 @@ How it stays clean:
   the tick is linked to it instead. If the log can't be read, nothing is written.
 * The rider is only filled in when someone said who rode; who ticked is in the text.
 * A note on a tick goes at the top of its entry. Added or changed later, only the
-  note changes; everything else in the entry stays as it is.
+  note changes; everything else in the entry stays as it is. Its photos, videos and
+  PDFs (note_files.py) are attached to the entry.
 * Undoing a tick later removes the entry (to ClickUp's trash) only if this
   module made it and nobody has touched it since.
 
@@ -32,6 +33,7 @@ import time
 from datetime import date, datetime, timedelta, timezone
 
 import horse_week as W
+import note_files
 import tasks_live
 import today_list
 from clickup_live import BASE, HTTP_TIMEOUT, TOKEN, _session
@@ -277,7 +279,7 @@ def sync_once(session=None, now=None):
         for w in want.values():
             w["at"] = w["at"] or _seen.setdefault(w["src"], now.isoformat())
         new = [w for s, w in want.items() if s not in links and now - _utc(w["at"]) >= timedelta(minutes=GRACE_MINUTES)]
-        if not new and not gone and not _stale_notes(want, links):
+        if not new and not gone and not _stale_notes(want, links) and not note_files.pending(set(want) & set(links)):
             return {"written": 0, "linked": 0, "removed": 0}
         session = session or _session()
         did = {"written": 0, "linked": 0, "removed": 0}
@@ -308,6 +310,14 @@ def sync_once(session=None, now=None):
             if seen:
                 con.execute("UPDATE hw_log SET seen=? WHERE task_id=?", (seen, l["task_id"]))
             con.commit()
+        # Photos, videos and PDFs last: a slow or failed one holds nothing else up, and is tried again.
+        links = {r["src"]: r["task_id"] for r in con.execute("SELECT src, task_id FROM hw_log")}
+        for src in sorted(note_files.pending(set(want) & set(links))):
+            if note_files.deliver(session, src, links[src]):
+                r = session.get(f"{BASE}/task/{links[src]}", timeout=HTTP_TIMEOUT)      # our own change, not someone's edit
+                r.raise_for_status()
+                con.execute("UPDATE hw_log SET seen=? WHERE task_id=?", (int(r.json().get("date_updated") or 0), links[src]))
+                con.commit()
         return did
     finally:
         con.close()

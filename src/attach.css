@@ -1,0 +1,14 @@
+.at-bar { margin: 10px 0 0; }
+.at-add { min-height: 44px; padding: 8px 16px; border: 1.5px dashed #8a8570; border-radius: 10px; background: none; color: #3d4224; font-family: "Archivo Narrow", sans-serif; font-weight: 700; font-size: 16px; cursor: pointer; }
+.at-add:disabled { opacity: 0.6; cursor: default; }
+.at-err { margin: 8px 0 0; font-size: 15px; line-height: 1.4; font-weight: 600; color: #a3281f; overflow-wrap: anywhere; }
+.at-list { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0 0; }
+.at-file { position: relative; display: inline-flex; max-width: 100%; }
+.at-file > a, .at-file > button:first-child { display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; box-sizing: border-box; padding: 6px 12px; border: 1px solid #cfc8b2; border-radius: 10px; background: #fff; color: #33302a; font-size: 15px; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; cursor: pointer; }
+.at-file[data-kind="image"] > button:first-child { width: 72px; height: 72px; padding: 0; overflow: hidden; }
+.at-file img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.at-file > .at-x { flex: none; width: 44px; min-height: 44px; border: 0; background: none; color: #6d675a; font-size: 22px; line-height: 1; cursor: pointer; }
+.at-view { position: fixed; inset: 0; z-index: 2000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; background: rgba(0, 0, 0, 0.88); }
+.at-view img, .at-view video { max-width: 100%; max-height: calc(100% - 70px); border-radius: 8px; }
+.at-view button { min-height: 44px; padding: 8px 24px; border: 0; border-radius: 999px; background: #fff; color: #222; font-size: 16px; font-weight: 700; cursor: pointer; }
+.hw-extras .at-list { flex: 0 0 100%; margin: 2px 0 6px; }

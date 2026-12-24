@@ -431,7 +431,9 @@ def get_protocol_image(task_id: str):
 @app.get("/api/history")
 def get_history():
     """Barn History: Barn Feed posts plus Health and Training Log entries, newest first."""
-    return history_live.history_payload()
+    d = history_live.history_payload()
+    note_files.decorate(d["posts"])
+    return d
 
 
 @app.get("/api/history-photo/{name}")
@@ -626,6 +628,8 @@ app.include_router(horse_week_router)
 from tag_list import router as tag_router
 from barn_notes import router as barn_notes_router
 app.include_router(barn_notes_router)
+import note_files
+app.include_router(note_files.router)
 from history_edit import router as history_edit_router
 app.include_router(history_edit_router)
 app.include_router(tag_router)
