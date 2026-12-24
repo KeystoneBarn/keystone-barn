@@ -17,6 +17,7 @@ import { createPortal } from "react-dom";
 import { HORSE_COLOR } from "./data";
 import { WhoPicker } from "./TodayBox";
 import { bodyLeft, buildPlan, doneToday, left, swap, tally, why } from "./horsePlan";
+import { Person } from "./Person";
 import "./horseWeek.css";
 
 const API = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.DEV)
@@ -126,7 +127,7 @@ export default function HorseWeek() {
             <p className="hw-ask"><b>Who rode?</b> Tapping a name saves it.</p>
             <div className="hw-opts">
               {[riding.body.who, ...data.riders.filter((r) => r !== riding.body.who)].filter((r) => data.riders.includes(r)).map((r) => (
-                <button key={r} onClick={() => { setRiding(null); send(riding.path, { ...riding.body, rider: r }); }}>{r === riding.body.who ? `${r} (me)` : r}</button>
+                <button key={r} onClick={() => { setRiding(null); send(riding.path, { ...riding.body, rider: r }); }}><Person name={r} plain />{r === riding.body.who ? `${r} (me)` : r}</button>
               ))}
               <button onClick={() => { setRiding(null); send(riding.path, riding.body); }}>Not sure</button>
             </div>
@@ -225,7 +226,7 @@ function Plan({ data, act, open, addNote, addExtra }) {
           <b>Done today</b>
           {did.map((d, i) => (
             <div key={i}>
-              <span>✓ <b>{d.horse}</b>: <span className="hw-kind" data-k={d.kind}>{d.label}</span>{d.who ? `, ${d.who}` : ""}<Note d={d} title={`${d.horse}: ${d.label}`} addNote={addNote} /></span>
+              <span>✓ <b>{d.horse}</b>: <span className="hw-kind" data-k={d.kind}>{d.label}</span>{d.who && <> <Person name={d.who} /></>}<Note d={d} title={`${d.horse}: ${d.label}`} addNote={addNote} /></span>
               {(d.tick || (d.id && !d.goal)) && <button className="td-link" aria-label={`Undo ${d.horse}: ${d.label}`} onClick={() => (d.tick ? act("tick", { id: d.goal, on: false }) : act("extra", { id: d.id, on: false }))}>Undo</button>}
             </div>
           ))}
@@ -238,7 +239,9 @@ function Plan({ data, act, open, addNote, addExtra }) {
 }
 
 /* ------------------------------------------------------------------ by horse */
-const doneText = (g, today) => (g.done.length ? g.done.map((d) => [dow(d.day, today), d.who, d.what && d.what.toLowerCase()].filter(Boolean).join(", ")).join("; ") : "Not yet");
+const doneText = (g, today) => (g.done.length ? g.done.map((d, i) => (
+  <span key={i} className="hw-did">{dow(d.day, today)}{d.what ? `, ${d.what.toLowerCase()}` : ""} <Person name={d.who} /></span>
+)) : "Not yet");
 
 function ByHorse({ data, h, pick, act, addExtra, addNote }) {
   // Which day a tick is for: today, or earlier this week for something missed.
@@ -286,7 +289,7 @@ function ByHorse({ data, h, pick, act, addExtra, addNote }) {
             <b>Extras this week</b>
             {h.extras.map((x, i) => (
               <div key={x.id || "log" + i}>
-                <span><b className="hw-kind" data-k={x.kind}>{x.what}</b> {[dow(x.day, data.date), x.who].filter(Boolean).join(", ")}<Note d={x} title={`${h.name}: ${x.what}, ${dow(x.day, data.date)}`} addNote={addNote} /></span>
+                <span><b className="hw-kind" data-k={x.kind}>{x.what}</b> {dow(x.day, data.date)} <Person name={x.who} /><Note d={x} title={`${h.name}: ${x.what}, ${dow(x.day, data.date)}`} addNote={addNote} /></span>
                 {x.id && <button className="td-link" aria-label={`Take back ${x.what}`} onClick={() => act("extra", { id: x.id, on: false })}>Undo</button>}
               </div>
             ))}

@@ -106,3 +106,4 @@
 .hw-notefield textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 10px; border: 1.5px solid #a59f8a; border-radius: 10px; font-family: inherit; font-size: 16px; font-weight: 400; line-height: 1.4; background: #fff; }
 .hw-ask { margin: 12px 0 8px; font-size: 16px; }
 .hw-instead { min-height: 44px; align-self: flex-start; } .hw-didlist { margin-top: 12px; }
+.hw-did { display: inline-block; margin-right: 12px; }

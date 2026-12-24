@@ -624,6 +624,10 @@ app.include_router(checklist_router)
 app.include_router(today_router)
 app.include_router(horse_week_router)
 from tag_list import router as tag_router
+from barn_notes import router as barn_notes_router
+app.include_router(barn_notes_router)
+from history_edit import router as history_edit_router
+app.include_router(history_edit_router)
 app.include_router(tag_router)
 
 FRONTEND_DIST = os.path.join(os.path.dirname(__file__), "static")

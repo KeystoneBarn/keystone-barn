@@ -109,3 +109,46 @@ button.hi-tag { border: 0; cursor: pointer; display: inline-flex; align-items: c
 .hi-link { border: 0; background: none; cursor: pointer; font-family: "Archivo Narrow", sans-serif; font-weight: 700; font-size: 14px; color: #6b5a3a; text-decoration: underline; padding: 4px 2px; }
 .hi-link:disabled { opacity: .4; cursor: default; }
 .hi-tagbar { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 14px; color: #5d584c; }
+
+/* notes box */
+.hi-notes-closed { margin: 0 0 14px; }
+.hi-notes-open {
+  width: 100%; min-height: 48px; cursor: pointer; border: 1.5px dashed var(--rule); border-radius: 14px; background: var(--panel);
+  font-family: "Archivo Narrow", sans-serif; font-weight: 700; font-size: 16px; color: var(--galv-dk);
+}
+.hi-notes { background: var(--panel); border: 1px solid var(--rule); border-radius: 14px; box-shadow: var(--shadow); padding: 14px; margin: 0 0 14px; }
+.hi-notes label { font-weight: 700; font-size: 16px; color: var(--ink); }
+.hi-notes > p { margin: 2px 0 10px; font-size: 15px; line-height: 1.4; color: var(--ink-2); }
+.hi-notes textarea {
+  display: block; width: 100%; box-sizing: border-box; resize: vertical; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 10px;
+  font: inherit; font-size: 16px; line-height: 1.45; background: #fff; color: var(--ink);
+}
+.hi-notes-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 10px; font-size: 15px; color: var(--ink-2); }
+.hi-notes-row > span { margin-left: auto; }
+.hi-notes-post {
+  border: 0; border-radius: 999px; min-height: 44px; padding: 8px 24px; cursor: pointer; background: var(--galv); color: var(--limewash);
+  font-family: "Archivo Narrow", sans-serif; font-weight: 700; font-size: 16px;
+}
+.hi-notes-post:disabled { opacity: 0.45; cursor: default; }
+.hi-notes-msg, .hi-notes > p.hi-notes-msg { margin: 10px 0 0; font-size: 15px; font-weight: 600; color: var(--galv-dk); }
+.hi-note-foot { margin: 0; padding: 10px 14px 12px; font-size: 14px; color: var(--ink-3); }
+
+/* edit and delete (Meghann only) */
+.hi-editing { display: flex; justify-content: flex-end; gap: 12px; margin: -4px 0 8px; font-size: 14px; color: var(--ink-2); }
+.hi-editing[data-on="1"] { justify-content: space-between; align-items: center; background: var(--limewash-2); border-radius: 10px; padding: 10px 14px; }
+.hi-gone {
+  position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 40; margin: 0; width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box;
+  background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); padding: 12px 16px; font-size: 15px;
+}
+.hi-edit { padding: 10px 14px 12px; border-top: 1px solid var(--rule-2); font-size: 14px; color: var(--ink-2); }
+.hi-edit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.hi-edit-btn {
+  min-height: 40px; padding: 6px 16px; border: 1px solid var(--rule); border-radius: 999px; background: var(--panel); cursor: pointer;
+  font-family: "Archivo Narrow", sans-serif; font-weight: 700; font-size: 15px; color: var(--galv-dk);
+}
+.hi-edit-btn[data-del="1"] { color: var(--danger); }
+.hi-edit label { display: block; margin-bottom: 10px; font-weight: 700; }
+.hi-edit input, .hi-edit textarea {
+  display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 10px;
+  font: inherit; font-weight: 400; font-size: 16px; line-height: 1.45; background: #fff; color: var(--ink);
+}

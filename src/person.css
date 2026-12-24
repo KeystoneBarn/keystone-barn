@@ -1,0 +1,8 @@
+/* people as colored letters (Person.jsx) */
+.pn { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; cursor: pointer; margin-right: 4px; padding: 4px 0; }
+.pn-av {
+  flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; vertical-align: middle;
+  color: #fff; font-family: "Archivo", sans-serif; font-style: normal; font-weight: 800; font-size: 13px; line-height: 1;
+}
+.pn-name { font-weight: 600; color: #33302a; }
+button .pn-av { margin-right: 6px; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85); }

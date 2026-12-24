@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { HORSE_COLOR } from "./data";
+import { Person } from "./Person";
 import "./today.css";
 
 const API = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.DEV)
@@ -34,13 +35,13 @@ function HorseChip({ name }) {
   return <span className="td-horse"><i style={{ background: HORSE_COLOR[name] || "#8a8a8a" }} />{name}</span>;
 }
 
-export function WhoPicker({ onPick, onCancel }) {
+export function WhoPicker({ onPick, onCancel, title = "Who's ticking?" }) {
   const [other, setOther] = useState("");
   return (
-    <div className="td-who" role="dialog" aria-label="Who's ticking?">
-      <p>Who's ticking? (asked once on this device)</p>
+    <div className="td-who" role="dialog" aria-label={title}>
+      <p>{title} (asked once on this device)</p>
       <div className="td-who-row">
-        {PEOPLE.map((p) => <button key={p} onClick={() => onPick(p)}>{p}</button>)}
+        {PEOPLE.map((p) => <button key={p} onClick={() => onPick(p)}><Person name={p} plain />{p}</button>)}
       </div>
       <div className="td-who-row">
         <input value={other} onChange={(e) => setOther(e.target.value)} placeholder="Someone else" aria-label="Your name" />
@@ -131,7 +132,7 @@ export default function TodayBox() {
                     aria-label={s.tick ? `${s.slot} ticked by ${s.tick.who || "someone"}. Tap to undo.` : `Tick ${s.slot}`}>
                     <span className="td-box-ic" aria-hidden="true">{s.tick ? "✓" : ""}</span>
                     <span className="td-slot-name">{s.slot}</span>
-                    {s.tick && <span className="td-by">{s.tick.who || ""} {hm(s.tick.at)}{s.tick.via === "text" ? " 💬" : ""}</span>}
+                    {s.tick && <span className="td-by"><Person name={s.tick.who} plain />{hm(s.tick.at)}{s.tick.via === "text" ? " 💬" : ""}</span>}
                   </button>
                 ))}
               </div>
@@ -147,7 +148,7 @@ export default function TodayBox() {
       )}
       {err && <p className="td-err">{err}</p>}
       <div className="td-foot">
-        {who ? <button className="td-link" onClick={() => { setName(""); setWho(""); }}>Ticking as {who} · change</button> : <span />}
+        {who ? <button className="td-link" onClick={() => { setName(""); setWho(""); }}>Ticking as <Person name={who} plain />{who} · change</button> : <span />}
         {data?.editing && <button className="td-link" onClick={() => setEditing(true)}>Edit list</button>}
       </div>
       {/* portal: the paper card is rotated, which would trap a fixed overlay inside it */}

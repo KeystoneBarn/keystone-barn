@@ -45,6 +45,7 @@ from clickup_live import (
     BASE, DATA_DIR, HTTP_TIMEOUT, IMAGE_CACHE_DIR, TOKEN,
     _dropdown_name, _session,
 )
+import barn_notes
 from image_shrink import shrink_bytes
 
 log = logging.getLogger("history_live")
@@ -99,6 +100,13 @@ MD_NOISE = re.compile(r"[*_`#>]+")
 FOLLOW_UP = re.compile(
     r"^\s*\**\s*(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2})\s+follow[- ]?up\b([^:\n]*):\**\s*",
     re.I)
+# Meghann and Brain date their updates in other ways too: "Dec 24: Still sore" on a
+# line of its own, or a "December 24, 2026: Right hind rotating in more" heading
+# with the news under it. "Dec 24 closeout: ..." counts as well.
+_MON = r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2})"
+DATED = re.compile(r"^[\s*•#\-]*" + _MON + r"(?:,?\s+(\d{4}))?(\s+(?:update|closeout))?(\s*\([^)\n]*\))?\s*\**\s*:\**\s*(?=\S)", re.I)
+# "Dec 8–12:", "Approx. Dec 9–10:", "Dec 3 evening to Dec 17:" name no single day.
+SPAN = re.compile(r"^[\s*•#\-]*(?:approx\.?\s+)?" + _MON + r"\b[^:\n]{0,40}:", re.I)
 SEPARATOR = re.compile(r"^\s*(\*\s*\*\s*\*|-{3,}|_{3,})\s*$")
 MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
 BARN_TZ = ZoneInfo("America/Chicago")
@@ -148,7 +156,7 @@ def parse_post(description):
 
 
 def _plain(text, limit=1200):
-    text = MD_NOISE.sub("", text or "")
+    text = MD_NOISE.sub("", barn_notes.SOURCE.sub("", text or ""))
     text = re.sub(r"\n{3,}", "\n\n", text).strip()
     return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + " …"
 
@@ -174,41 +182,69 @@ def to_feed_post(task, photos):
         "tags": [],
         "ctags": [t for t in tags if t != "check-horse"],
         "check": "check-horse" in tags,
+        "note_ids": barn_notes.source_ids(task.get("text_content") or task.get("description")),
         "photos": photos,
     }
 
 
-def split_follow_ups(text, base_ms):
-    """Split an entry's text into (opening text, [follow-ups]). Each follow-up is
-    {"when": ms, "label": "(Dr. Erin, text)", "text": ...}, dated by its own heading
-    at noon barn time. The year comes from the entry's date (a Jan follow-up on a
-    Dec entry rolls into the next year). Anything after a * * * divider (the group
-    text the filer copies in) stays with the follow-up it came in with."""
-    base = datetime.fromtimestamp((base_ms or time.time() * 1000) / 1000, BARN_TZ)
-    opening, ups, cur = [], [], None
+def split_follow_ups(text, base_ms, updated_ms=None, bare=True):
+    """Split an entry's text into (opening text, [updates]). Each update is
+    {"when": ms, "label": "(Dr. Erin, text)", "text": ...}, dated by its own line
+    at noon barn time. Anything after a * * * divider (the group text the filer
+    copies in) stays with the follow-up it came in with.
+
+    A date only counts as an update if it falls after the entry's own day and not
+    after the entry was last edited: earlier dates are background, later ones are
+    plans, and both stay in the opening text. With no year written, it's the
+    entry's year; it's the next one only when the dates before it already ran past
+    the entry's day (Dec 28, then Jan 3). `bare` is off for treatments and the
+    like, where "Dec 18: 5 tablets" is the plan, not news.
+
+    A "follow-up" or a heading with the year runs until the next one. A plain
+    "Dec 24: ..." runs to the end of its paragraph."""
+    base = datetime.fromtimestamp((base_ms or time.time() * 1000) / 1000, BARN_TZ).date()
+    last = datetime.fromtimestamp((updated_ms or time.time() * 1000) / 1000, BARN_TZ).date()
+    opening, ups, cur, seen = [], [], None, base
+
+    def day_of(mon, day, year, may_roll):
+        mon = MONTHS.index(mon[:3].lower()) + 1
+        try:
+            d = datetime(int(year or base.year), mon, int(day), 12, tzinfo=BARN_TZ)
+            if not year and d.date() < base and may_roll:
+                d = d.replace(year=base.year + 1)
+        except ValueError:
+            return None
+        return d if base < d.date() <= last else None
+
     for line in (text or "").splitlines():
+        kind = when = None
         m = FOLLOW_UP.match(line)
         if m:
-            mon = MONTHS.index(m.group(1)[:3].lower()) + 1
-            year = base.year + (1 if mon < base.month else 0)
-            try:
-                day = datetime(year, mon, int(m.group(2)), 12, tzinfo=BARN_TZ)
-            except ValueError:
-                (cur["lines"] if cur else opening).append(line)
-                continue
-            cur = {"when": int(day.timestamp() * 1000), "label": m.group(3).strip(),
+            kind, label, when = "long", m.group(3), day_of(m.group(1), m.group(2), None, True)
+        else:
+            m = DATED.match(line)
+            nested = cur and cur["kind"] == "long"      # a list of dates inside one update
+            if m and (m.group(3) or m.group(4) or (bare and not nested)):
+                kind = "long" if m.group(3) else "short"
+                label, when = m.group(5) or "", day_of(m.group(1), m.group(2), m.group(3), seen > base)
+        if when:
+            seen = max(seen, when.date())
+            cur = {"when": int(when.timestamp() * 1000), "label": label.strip(), "kind": kind,
                    "lines": [line[m.end():]]}
+            cur["when"] += sum(u["when"] // 1000 == cur["when"] // 1000 for u in ups)   # two on one day: own ids
             ups.append(cur)
             continue
-        if SEPARATOR.match(line) and not cur:
-            opening.append(line)
-            continue
+        if cur and cur["kind"] == "short" and (not line.strip() or SEPARATOR.match(line) or kind or SPAN.match(line)):
+            cur = None
+        elif cur and m:             # a dated line that isn't an update ends a long one too
+            cur = cur if cur["kind"] == "long" and not kind else None
         (cur["lines"] if cur else opening).append(line)
     out = []
     for u in ups:
         body = [l for l in u["lines"]
                 if not SEPARATOR.match(l) and not META_SOURCE.match(l) and not META_BY.match(l)]
-        out.append({"when": u["when"], "label": u["label"], "text": "\n".join(body)})
+        out.append({"when": u["when"], "label": u["label"], "note_ids": barn_notes.source_ids("\n".join(u["lines"])),
+                    "text": "\n".join(body)})
     return "\n".join(opening), out
 
 
@@ -225,17 +261,17 @@ def to_log_posts(task, source):
     p = to_log_post(task, source)
     if not p or source != "health":
         return [p] if p else []
-    opening, ups = split_follow_ups(task.get("text_content") or "", p["when"])
+    opening, ups = split_follow_ups(task.get("text_content") or "", p["when"],
+                                    int(task.get("date_updated") or 0), p["note"] not in PLAN_NOTE_TYPES)
     if not ups:
         return [p]
     p["text"] = _plain(opening)
+    p["note_ids"] = barn_notes.source_ids(opening)
     posts = [p]
     for u in ups:
-        if u["when"] <= p["when"]:
-            continue
         posts.append({**p, "id": f"{p['id']}@{u['when']}", "task_id": p["id"],
                       "when": _not_ahead(u["when"]), "title": f"{p['title']}: follow-up" + (f" ({u['label'].strip('() ')})" if u["label"].strip("() ") else ""),
-                      "text": _plain(u["text"]), "follow_up": u["label"]})
+                      "text": _plain(u["text"]), "follow_up": u["label"], "note_ids": u["note_ids"]})
     return posts
 
 
@@ -391,6 +427,7 @@ def to_log_post(task, source):
         "tags": tags,
         "ctags": _tags(task),
         "note": note,
+        "note_ids": barn_notes.source_ids(text),
         "check": False,
         "photos": [],
     }
@@ -501,6 +538,20 @@ class _HistoryCache:
             return {"live": bool(self.fetched_at), "fetched_at": self.fetched_at,
                     "error": self.error, "posts": list(self.posts)}
 
+    def drop(self, task_id):
+        """A post deleted on the site: gone now, not at the next full fetch."""
+        with self.lock:
+            self.by_task = {k: v for k, v in self.by_task.items() if k != task_id}
+            self.posts = [p for p in self.posts if p.get("task_id", p["id"]) != task_id]
+
+    def replace(self, task, old):
+        """A post edited on the site: show the new wording right away."""
+        new = [to_feed_post(task, old["photos"])] if old["source"] == "feed" else to_log_posts(task, old["source"])
+        self.drop(task["id"])
+        with self.lock:
+            self.by_task = {**self.by_task, task["id"]: new}
+            self.posts = sorted(self.posts + new, key=lambda p: p["when"], reverse=True)
+
     def refresh(self):
         """A full fetch on start and every FULL_EVERY seconds; in between, only
         tasks changed since the last fetch are pulled and swapped in. The full
@@ -543,6 +594,7 @@ class _HistoryCache:
                     by_task.update({k: v for k, v in self.by_task.items() if v and v[0]["source"] == "visit"})
             limit = now * 1000          # nothing dated later than now: this is history
             posts = [p for ps in by_task.values() for p in ps if window <= p["when"] <= limit]
+            posts = barn_notes.once_per_horse(posts)
             posts.sort(key=lambda p: p["when"], reverse=True)
             with self.lock:
                 self.by_task = by_task
@@ -600,8 +652,10 @@ def history_payload():
     snap = HISTORY.snapshot()
     allowed = set(tag_list.vocab())
     notes = _visit_notes()
-    out = []
+    out, off = [], barn_notes.hidden()
     for p in snap["posts"]:
+        if p["id"] in off:
+            continue
         q = dict(p)
         seen = list(p["tags"])
         for t in p.get("ctags") or []:
@@ -615,10 +669,17 @@ def history_payload():
             q["horse"] = HORSE_LABEL.get(named[0], named[0].capitalize())
             q["title"] = WHICH_HORSE.sub("", q["title"])
             q["check"] = False
+        own = (q.get("horse") or "").lower()          # the horse it's about is always a tag
+        if own in tag_list.HORSES and own not in seen:
+            seen.append(own)
+            q["own_tag"] = own
         if q.get("visit") and not q.get("follow_up"):
             q["replies"] = notes.get(q["visit"], [])
         q.pop("ctags", None)
+        q.pop("note_ids", None)
         out.append(q)
+    out += barn_notes.posts()                # pasted on this tab, not sorted by horse yet
+    out.sort(key=lambda p: p["when"], reverse=True)
     snap["posts"] = out
     snap["tag_list"] = tag_list.vocab()
     return snap

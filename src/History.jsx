@@ -15,13 +15,15 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { HORSE_COLOR } from "./data";
 import logoIcon from "./img/keystone-barn-logo-icon.png";
+import { People, Person } from "./Person";
+import { WhoPicker } from "./TodayBox";
 import "./history.css";
 
 const API = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.DEV)
   ? "http://localhost:8000"
   : "";
 
-const SOURCE_LABEL = { feed: "Group text", health: "Health Log", training: "Training Log", visit: "Visit" };
+const SOURCE_LABEL = { feed: "Group text", health: "Health Log", training: "Training Log", visit: "Visit", note: "Notes box" };
 const DAY_MS = 86400000;
 
 const dayKey = (ms) => {
@@ -93,6 +95,7 @@ function TagPicker({ p, onClose }) {
   const [err, setErr] = useState("");
   const [word, setWord] = useState("");
   const toggle = async (t) => {
+    if (t === p.own_tag) { setErr(`This one is about ${HORSE_BY_TAG[t]}, so that tag stays.`); return; }
     const on = !p.tags.includes(t);
     setBusy(t); setErr("");
     try {
@@ -156,7 +159,7 @@ function Post({ p, q, onPhoto }) {
         <div className="hi-post-who">
           <div className="hi-post-title"><Highlight text={p.horse && !p.title.includes(p.horse) ? `${p.horse} · ${p.title}` : p.title} q={q} /></div>
           <div className="hi-post-meta">
-            {[timeLabel(p.when), p.by, SOURCE_LABEL[p.source] || p.source].filter(Boolean).join(" · ")}
+            <People names={p.by} />{[timeLabel(p.when), SOURCE_LABEL[p.source] || p.source].filter(Boolean).join(" · ")}
           </div>
         </div>
       </header>
@@ -174,20 +177,133 @@ function Post({ p, q, onPhoto }) {
       {p.replies.length > 0 && (
         <div className="hi-replies">
           {p.replies.map((r, i) => (
-            <p key={i}><b>{r.who}:</b> <Highlight text={r.text} q={q} /></p>
+            <p key={i}><People names={r.who} /><Highlight text={r.text} q={q} /></p>
           ))}
         </div>
       )}
       {p.visit && <a className="hi-visit" href={`#visits/${p.visit}`}>Open visit ›</a>}
       {p.check && <p className="hi-check">Not sure which horse. Meghann will check.</p>}
-      <footer className="hi-foot">
+      {p.source === "note" ? <NoteFoot p={p} /> : <footer className="hi-foot">
         {p.tags.map((t) => <TagChip key={t} t={t} onClick={() => ctx.showTag(t)} />)}
         <button className="hi-tag hi-tag-add" onClick={() => setPicking(!picking)} aria-label="Add or remove tags">+ tag</button>
         {p.videos > 0 && <span className="hi-vid">▶ {p.videos} video{p.videos > 1 ? "s" : ""} in the group text</span>}
         {p.reactions && <span className="hi-react">{p.reactions}</span>}
-      </footer>
+      </footer>}
+      {ctx.pin && p.source !== "note" && <EditBar p={p} />}
       {picking && <TagPicker p={p} onClose={() => setPicking(false)} />}
     </article>
+  );
+}
+
+/* ------------------------------------------------------------ notes box
+   Paste a bunch of notes at once. They show here right away as one post; the
+   barn-feed-filer task sorts them by horse later (backend/barn_notes.py). */
+const NAME_KEY = "bb-author", DRAFT_KEY = "kb-notes-draft";
+const stored = (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
+const store = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* private mode */ } };
+
+function NotesBox({ onPosted }) {
+  const [text, setText] = useState(() => stored(DRAFT_KEY));
+  const [open, setOpen] = useState(() => !!stored(DRAFT_KEY));
+  const [who, setWho] = useState(() => stored(NAME_KEY));
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const change = (v) => { setText(v); store(DRAFT_KEY, v); };
+  const send = async (name) => {
+    setBusy(true); setMsg("");
+    try {
+      const r = await fetch(API + "/api/history/notes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, author: name }) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail);
+      change(""); setOpen(false); setMsg("Posted. It gets sorted by horse in the next couple of hours.");
+      onPosted();
+    } catch (e) { setMsg((e instanceof TypeError ? "" : e.message) || "Didn't post. Your note is still here, so try again."); }
+    setBusy(false);
+  };
+  if (!open) return (
+    <div className="hi-notes-closed">
+      <button className="hi-notes-open" onClick={() => { setMsg(""); setOpen(true); }}>+ Add barn notes</button>
+      {msg && <p className="hi-notes-msg" role="status">{msg}</p>}
+    </div>
+  );
+  return (
+    <div className="hi-notes">
+      <label htmlFor="hi-notes-text">Barn notes</label>
+      <p>Put everything in at once, any horses. It shows here right away and gets sorted by horse later.</p>
+      <textarea id="hi-notes-text" rows={6} maxLength={8000} value={text} onChange={(e) => change(e.target.value)}
+        placeholder="Mickey's right hind was turning in more today. Clara rode Hugo and he looked soft." />
+      {asking
+        ? <WhoPicker title="Who are these from?" onPick={(n) => { store(NAME_KEY, n); setWho(n); setAsking(false); if (!who) send(n); }} onCancel={() => setAsking(false)} />
+        : (
+          <div className="hi-notes-row">
+            <button className="hi-notes-post" disabled={busy || !text.trim()} onClick={() => (who ? send(who) : setAsking(true))}>{busy ? "Posting…" : "Post"}</button>
+            <button className="hi-link" onClick={() => setOpen(false)}>Close</button>
+            {who && <span>From <Person name={who} /> <button className="hi-link" onClick={() => setAsking(true)}>Change</button></span>}
+          </div>
+        )}
+      {msg && <p className="hi-notes-msg" role="alert">{msg}</p>}
+    </div>
+  );
+}
+
+// Under a pasted post until it's sorted: what happens next, and a way to undo it.
+function NoteFoot({ p }) {
+  const ctx = useContext(TagCtx);
+  const [err, setErr] = useState("");
+  if (p.sorted) return <p className="hi-note-foot">Sorted by horse. The separate posts take its place shortly.</p>;
+  const down = async () => {
+    if (!window.confirm("Take this post down? It won't be sorted or saved to the horses' records.")) return;
+    const r = await fetch(API + `/api/history/notes/${p.note_id}`, { method: "DELETE" }).catch(() => null);
+    if (r && (r.ok || r.status === 404)) ctx.reload(); else setErr(" Didn't work. Try again.");
+  };
+  return <p className="hi-note-foot">Not sorted by horse yet. <button className="hi-link" onClick={down}>Take down</button>{err}</p>;
+}
+
+/* ------------------------------------------------------------ edit and delete
+   Meghann only (site PIN, checked by backend/history_edit.py on every call). */
+const editCall = async (path, pin, method = "GET", body) => {
+  const r = await fetch(API + "/api/history/edit" + path, {
+    method, headers: { "X-Pin": pin, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body && JSON.stringify(body),
+  }).catch(() => { throw new Error("No connection. Try again."); });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.detail || "Didn't work. Try again.");
+  return d;
+};
+const RECORD = { health: "Health Log", training: "Training Log", visit: "visit" };
+
+function EditBar({ p }) {
+  const ctx = useContext(TagCtx);
+  const [form, setForm] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const path = "/" + encodeURIComponent(p.id);
+  const run = async (fn) => { setBusy(true); setErr(""); try { await fn(); } catch (e) { setErr(e.message); } setBusy(false); };
+  const open = () => run(async () => { const d = await editCall(path, ctx.pin); setForm({ ...d, was_title: d.title, was_text: d.text }); });
+  const save = () => run(async () => { await editCall(path, ctx.pin, "PUT", form); await ctx.reload(); setForm(null); });
+  const del = () => {
+    if (!window.confirm(p.source === "feed"
+      ? "Delete this post? It moves to ClickUp's trash, where you can restore it for 30 days."
+      : `Take this off the History tab? The ${RECORD[p.source]} record stays in ClickUp.`)) return;
+    run(async () => { const d = await editCall(path, ctx.pin, "DELETE"); ctx.removed(p, d.undo); await ctx.reload(); });
+  };
+  if (form) return (
+    <div className="hi-edit">
+      <label>Title<input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
+      <label>Post<textarea rows={6} value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} /></label>
+      <div className="hi-edit-row">
+        <button className="hi-notes-post" disabled={busy || !form.title.trim()} onClick={save}>{busy ? "Saving…" : "Save"}</button>
+        <button className="hi-link" onClick={() => { setForm(null); setErr(""); }}>Cancel</button>
+      </div>
+      {err && <p className="hi-picker-err" role="alert">{err}</p>}
+    </div>
+  );
+  return (
+    <div className="hi-edit hi-edit-row">
+      {(p.source === "feed" || p.source === "training") && <button className="hi-edit-btn" disabled={busy} onClick={open}>Edit</button>}
+      <button className="hi-edit-btn" data-del="1" disabled={busy} onClick={del}>{p.source === "feed" ? "Delete" : "Take off History"}</button>
+      {p.source === "health" && <span>To change a health record's wording, edit it in ClickUp.</span>}
+      {err && <p className="hi-picker-err" role="alert">{err}</p>}
+    </div>
   );
 }
 
@@ -287,6 +403,17 @@ export default function History() {
   const [onlyPhotos, setOnlyPhotos] = useState(false);
   const [box, setBox] = useState(null);
   const [shown, setShown] = useState(60);
+  const [pin, setPin] = useState("");           // set = Meghann is editing
+  const [gone, setGone] = useState(null);       // the post just taken off, for Undo
+  const startEditing = async () => {
+    let p = ""; try { p = sessionStorage.getItem(PIN_KEY) || ""; } catch { /* */ }
+    if (!p) p = window.prompt("Only Meghann edits posts. PIN:") || "";
+    if (!p) return;
+    try { await editCall("", p); setPin(p); try { sessionStorage.setItem(PIN_KEY, p); } catch { /* */ } }
+    catch (e) { try { sessionStorage.removeItem(PIN_KEY); } catch { /* */ } window.alert(e.message); }
+  };
+  const stopEditing = () => { setPin(""); setGone(null); try { sessionStorage.removeItem(PIN_KEY); } catch { /* */ } };
+  const undo = async () => { try { await editCall(`/${encodeURIComponent(gone.p.id)}/undo`, pin, "POST"); setGone(null); reload(); } catch (e) { window.alert(e.message); } };
 
   const horses = useMemo(() => {
     const count = {};
@@ -304,7 +431,7 @@ export default function History() {
   const onPhoto = (photos, index) => setBox({ photos, index });
 
   return (
-    <TagCtx.Provider value={{ tagList, setPostTags, setTagList, reload, showTag }}>
+    <TagCtx.Provider value={{ tagList, setPostTags, setTagList, reload, showTag, pin, removed: (p, canUndo) => setGone({ p, canUndo }) }}>
     <div className="hi-wrap">
       <div className="hi-top">
         <h2 className="hi-h">History</h2>
@@ -314,6 +441,16 @@ export default function History() {
           ))}
         </div>
       </div>
+
+      <NotesBox onPosted={() => { setView("feed"); setHorse(null); setTag(null); reload(); }} />
+
+      <div className="hi-editing" data-on={pin ? "1" : "0"}>
+        {pin ? <><span>Editing is on. Each post has its own buttons.</span><button className="hi-link" onClick={stopEditing}>Done</button></>
+          : <button className="hi-link" onClick={startEditing}>Edit posts (Meghann)</button>}
+      </div>
+      {gone && (
+        <p className="hi-gone" role="status">{gone.canUndo ? "Taken off History." : "Deleted."} “{gone.p.title}” {gone.canUndo && <button className="hi-link" onClick={undo}>Undo</button>}</p>
+      )}
 
       <div className="hi-horses">
         <button className="hi-hchip" data-on={!horse ? "1" : "0"} onClick={() => setHorse(null)}>All</button>
@@ -329,10 +466,10 @@ export default function History() {
       )}
       {loading && <p className="hi-empty">Loading the barn's history…</p>}
       {!loading && !live && (
-        <p className="hi-err">Can't reach ClickUp right now, so History is empty. Try again in a few minutes.{error ? ` (${error})` : ""}</p>
+        <p className="hi-err">Can't reach ClickUp right now, so older posts are missing. Try again in a few minutes.{error ? ` (${error})` : ""}</p>
       )}
 
-      {!loading && live && view === "feed" && (
+      {!loading && (live || posts.length > 0) && view === "feed" && (
         <>
           <DayList posts={mine.slice(0, shown)} onPhoto={onPhoto} empty="Nothing recorded yet." />
           {mine.length > shown && <button className="hi-more-btn" onClick={() => setShown(shown + 60)}>Show older</button>}

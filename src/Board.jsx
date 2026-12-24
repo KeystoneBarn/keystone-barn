@@ -19,6 +19,7 @@ import { telHref, useContacts } from "./useContacts";
 import { BlanketAlert } from "./Blankets";
 import TodayBox from "./TodayBox";
 import HorseWeek from "./HorseWeek";
+import { Person } from "./Person";
 
 const API = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.DEV)
   ? "http://localhost:8000"
@@ -196,7 +197,7 @@ function TeamNote({ n, i, onRemove }) {
       >×</button>
       {n.horse && <div style={{ marginBottom: 6 }}><Horse name={n.horse} /></div>}
       <p className="bb-note-text">{n.text}</p>
-      <div className="bb-note-meta">{n.author ? `${n.author} · ` : ""}{fmtAgo(n.created)}</div>
+      <div className="bb-note-meta"><Person name={n.author} />{fmtAgo(n.created)}</div>
     </div>
   );
 }

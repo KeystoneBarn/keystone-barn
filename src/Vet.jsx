@@ -20,6 +20,7 @@
 */
 import { useCallback, useEffect, useState } from "react";
 import { HORSE_COLOR } from "./data";
+import { Person } from "./Person";
 import "./vet.css";
 
 const API = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.DEV)
@@ -71,7 +72,7 @@ function Notes({ itemId, notes, open, onOpen, draft, setDraft, onSend, always })
       {mine.map((n) => (
         <div key={n.id} className="vt-note">
           {n.text}
-          <small>{n.who} · {fmt(n.at)}</small>
+          <small><Person name={n.who} />{fmt(n.at)}</small>
         </div>
       ))}
       {always || open ? (
@@ -321,7 +322,7 @@ function Summary({ L, checks, notes, posts, onCopy, onPost, copied, posting }) {
         {general.length > 0 && (
           <>
             <div className="vt-sum-h">{L.general_label || "General notes"}</div>
-            {general.map((n) => <div key={n.id} className="vt-note">{n.text}<small>{n.who} · {fmt(n.at)}</small></div>)}
+            {general.map((n) => <div key={n.id} className="vt-note">{n.text}<small><Person name={n.who} />{fmt(n.at)}</small></div>)}
           </>
         )}
         {rows.map(({ g, items }) => (
@@ -331,8 +332,8 @@ function Summary({ L, checks, notes, posts, onCopy, onPost, copied, posting }) {
               <div key={it.id} className="vt-sum-item">
                 <span>{checks[it.id] ? "✓" : "○"}</span>
                 <div>
-                  {it.title}{checks[it.id] && <span className="vt-sum-who"> · {checks[it.id].who}</span>}
-                  {(by[it.id] || []).map((n) => <div key={n.id} className="vt-sum-note">{n.text} <small>— {n.who}</small></div>)}
+                  {it.title}{checks[it.id] && <span className="vt-sum-who"> <Person name={checks[it.id].who} /></span>}
+                  {(by[it.id] || []).map((n) => <div key={n.id} className="vt-sum-note">{n.text} <small><Person name={n.who} /></small></div>)}
                 </div>
               </div>
             ))}
@@ -349,7 +350,7 @@ function Summary({ L, checks, notes, posts, onCopy, onPost, copied, posting }) {
           <button className="vt-share" onClick={onCopy}>{copied ? "Copied" : "Copy summary"}</button>
           {L.task_id && <button className="vt-post" disabled={posting} onClick={onPost}>{posting ? "Adding…" : last ? "Add to ClickUp task again" : "Add to ClickUp task"}</button>}
         </div>
-        {last && <div className="vt-by">✓ Added to the ClickUp task by {last.who} · {fmt(last.at)}</div>}
+        {last && <div className="vt-by">✓ Added to the ClickUp task <Person name={last.who} />{fmt(last.at)}</div>}
       </div>
     </section>
   );
@@ -517,7 +518,7 @@ export default function Vet() {
           <div>
             <div className="vt-it-title">{it.title}</div>
             {it.detail && <div className="vt-it-detail">{it.detail}</div>}
-            {c && <div className="vt-by">✓ {c.who} · {fmt(c.at)}</div>}
+            {c && <div className="vt-by">✓ <Person name={c.who} />{fmt(c.at)}</div>}
           </div>
         </div>
         <Notes {...noteProps} itemId={it.id} open={open.has(it.id)} draft={drafts[listId + it.id]} />
@@ -651,7 +652,7 @@ export default function Vet() {
       <div className="vt-who" data-needed={who ? "0" : "1"}>
         <span>I am:</span>
         {people.map((p) => (
-          <button key={p} className="chip" data-on={p === who ? "1" : "0"} onClick={() => pick(p)}>{p}</button>
+          <button key={p} className="chip" data-on={p === who ? "1" : "0"} onClick={() => pick(p)}><Person name={p} plain />{p}</button>
         ))}
       </div>
       {err && <div className="vt-err">{err}</div>}
