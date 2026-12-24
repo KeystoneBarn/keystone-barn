@@ -212,6 +212,9 @@ sync()
 assert cu.tasks[b2]["text_content"] == "W4 D1"
 
 # Qu's walk ticked on both lists is one walk
+tcon = today_list._db()
+tcon.execute("INSERT INTO today_items (horse,text,per_week) VALUES ('Qu','Hand walk, 15 min',5)")
+tcon.commit()
 qu = next(i for i in today_list.today_payload()["items"] if i["horse"] == "Qu")
 today_list.tick(today_list.TickBody(item_id=qu["id"], slot="Done", who="Sydney"))
 W.tick(W.TickBody(id=gid("Qu", "Walk, in hand or under saddle"), who="Sydney"))

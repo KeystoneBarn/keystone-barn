@@ -14,6 +14,7 @@ for d in (19, 20, 22, 23):              # Saturday belongs to the week before
     on(d)
     if d == 19:
         con = T._db()
+        con.execute("INSERT INTO today_items (horse,text,per_week) VALUES ('Qu','Hand walk, 15 min',5)")
         con.execute("UPDATE today_items SET start='2026-12-01'")
         con.commit()
         con.close()
@@ -33,3 +34,17 @@ assert qu() is None, "five done: off the list"
 on(27)
 assert qu()["week"]["done"] == 0, "Sunday starts fresh"
 print("today week: all good")
+
+# Qu's walk came off once, 2026-12-24; its ticks stay, and she can put it back
+con = T._db()
+con.execute("PRAGMA user_version = 0")
+con.commit()
+con.close()
+assert qu() is None and len([t for t in T._ticks(T._db(), qid)]) >= 5
+con = T._db()
+con.execute("UPDATE today_items SET status='active' WHERE id=?", (qid,))
+con.commit()
+con.close()
+T._db().close()
+assert T._db().execute("SELECT status FROM today_items WHERE id=?", (qid,)).fetchone()[0] == "active"
+print("today week: walk off the list ok")

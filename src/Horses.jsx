@@ -17,6 +17,7 @@ import { useFeedBuckets } from "./useFeedBuckets";
 import { CareSection } from "./Care";
 import { useTack } from "./useTack";
 import { BlanketList } from "./Blankets";
+import { ageAndBirth, colorOf, diagnoses, heightOf, registeredName, short } from "./horseFacts";
 
 const API = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.DEV)
   ? "http://localhost:8000"
@@ -41,16 +42,6 @@ function useJSON(path, every) {
 
 const fmtDate = (ms, opts = { month: "short", day: "numeric", year: "numeric" }) =>
   new Date(ms).toLocaleDateString("en-US", opts);
-
-function ageFrom(dob) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dob || "");
-  if (!m) return null;
-  const born = new Date(+m[1], +m[2] - 1, +m[3]);
-  const now = new Date();
-  let age = now.getFullYear() - born.getFullYear();
-  if (now < new Date(now.getFullYear(), born.getMonth(), born.getDate())) age -= 1;
-  return age;
-}
 
 function locationLabel(id) {
   if (!id) return null;
@@ -134,10 +125,11 @@ function StallCard({ name, data, bucket, locations, board }) {
   const labs = data?.labs || [];
   const color = HORSE_COLOR[name] || "#7a5230";
 
-  const age = ageFrom(prof.DOB);
-  const eyebrow = [prof.Sex, prof.Breed, prof.Color, age != null ? `${age} yrs` : null,
+  const eyebrow = [short(prof.Sex), short(prof.Breed), colorOf(prof.Color), heightOf(prof.Height), ageAndBirth(prof.DOB),
     BUCKET_SIZE[name] ? `${BUCKET_SIZE[name]} bucket` : null].filter(Boolean);
-  const conditions = (prof.Conditions || "").split(",").map((c) => c.trim()).filter((c) => c && !/^none$/i.test(c));
+  const conditions = diagnoses(prof.Conditions);
+  const regName = registeredName(prof["Registered Name"]);
+  const longNote = (prof.Note || "").length > 80;
 
   const last = weights[weights.length - 1];
   const prev = weights[weights.length - 2];
@@ -163,7 +155,7 @@ function StallCard({ name, data, bucket, locations, board }) {
         <div>
           {eyebrow.length > 0 && <div className="hx-eyebrow">{eyebrow.join(" · ")}</div>}
           <h2 className="hx-name">{name}</h2>
-          {prof["Registered Name"] && <div className="hx-reg">{prof["Registered Name"]}</div>}
+          {regName && <div className="hx-reg">{regName}</div>}
         </div>
         {lb && (
           <div className="hx-weight">
@@ -215,14 +207,8 @@ function StallCard({ name, data, bucket, locations, board }) {
               <div className="hx-v">{[...new Set(blankets.map((b) => b.size).filter(Boolean))].join(" / ") || "—"}</div>
             </div>
           )}
-          {prof.Height && (
-            <div>
-              <div className="hx-k">Height</div>
-              <div className="hx-v">{prof.Height}</div>
-            </div>
-          )}
         </div>
-        {prof.Note && <p className="hx-note">{prof.Note}</p>}
+        {prof.Note && !longNote && <p className="hx-note">{prof.Note}</p>}
 
         {(watch.length > 0 || upcoming.length > 0) && (
           <div className="hx-section hx-two">
@@ -303,6 +289,13 @@ function StallCard({ name, data, bucket, locations, board }) {
               )}
             </div>
             <WeightChart weights={weights} />
+          </div>
+        )}
+
+        {longNote && (
+          <div className="hx-section">
+            <div className="hx-sh">Background</div>
+            <p className="hx-note">{prof.Note}</p>
           </div>
         )}
       </div>

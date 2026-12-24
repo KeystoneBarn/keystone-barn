@@ -72,6 +72,12 @@ def _db():
     con.execute("CREATE INDEX IF NOT EXISTS today_ticks_day ON today_ticks(day, item_id)")
     if not con.execute("SELECT 1 FROM today_items LIMIT 1").fetchone():
         _seed(con)
+    if con.execute("PRAGMA user_version").fetchone()[0] < 1:
+        # Once, 2026-12-24 (Meghann): Qu's walk is ticked on The horses' week now.
+        # Off the list like "Take off": its ticks stay and still count there.
+        con.execute("UPDATE today_items SET status='done', updated_at=? WHERE horse='Qu' AND text LIKE 'Hand walk%' AND status='active'", (_now(),))
+        con.execute("PRAGMA user_version = 1")
+        con.commit()
     return con
 
 

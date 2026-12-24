@@ -7,8 +7,8 @@
 .hw-kind { font-family: "Archivo Narrow", sans-serif; font-weight: 700; font-size: 15px; }
 .hw-kind[data-k="r"] { color: #b82f26; } .hw-kind[data-k="g"] { color: #2f7a2b; } .hw-kind[data-k="b"] { color: #2560a8; } .hw-kind[data-k="o"] { color: #6a5a3c; }
 
-.hw-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; background: #ece5d3; border-radius: 12px; padding: 4px; margin: 8px 0 14px; }
-.hw-tabs button { border: 0; background: none; border-radius: 9px; min-height: 44px; padding: 0; font-size: 16px; color: #3d4224; }
+.hw-tabs { display: grid; grid-template-columns: repeat(4, auto); gap: 4px; background: #ece5d3; border-radius: 12px; padding: 4px; margin: 8px 0 14px; }
+.hw-tabs button { border: 0; background: none; border-radius: 9px; min-height: 44px; padding: 0 4px; font-size: 16px; white-space: nowrap; color: #3d4224; }
 .hw-tabs button[data-on="1"] { background: #fff; box-shadow: 0 1px 3px rgba(60,45,20,0.25); }
 
 .hw-planhead { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin-bottom: 10px; }
@@ -35,9 +35,10 @@
 .hw-hold p { margin: 2px 0 0; }
 .hw-flag { margin: 8px 0; font-weight: 600; }
 
-.hw-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 7px; }
-.hw-chips button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 54px; padding: 6px 8px; border-radius: 10px; border: 1.5px solid #ddd3bd; background: #fff; text-align: left; }
-.hw-chips button > span:last-child { font-family: "Source Sans 3", sans-serif; font-weight: 400; font-size: 14px; color: #5e594d; }
+.hw-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.hw-chips button { display: flex; justify-content: center; align-items: center; gap: 5px; flex: 1 0 auto; min-height: 39px; padding: 0 7px; border-radius: 9px; border: 1.5px solid #ddd3bd; background: #fff; text-align: left; line-height: 1.2; }
+.hw-chips .hw-name { gap: 5px; font-size: 15px; } .hw-chips .hw-name i { width: 8px; height: 8px; }
+.hw-chips button > span:last-child { font-family: "Source Sans 3", sans-serif; font-weight: 400; font-size: 13px; color: #5e594d; }
 .hw-chips button[data-on="1"] { border-color: #5B6236; background: #eef3df; }
 .hw-one { margin-top: 16px; }
 .hw-one h3, .hw-month h3 { margin: 0; font-family: "Archivo", sans-serif; font-weight: 800; font-size: 20px; color: #3d4224; }
@@ -90,20 +91,34 @@
 .hw-editor .td-form-row .td-primary { flex: none; min-height: 46px; }
 @media (max-width: 480px) { .hw-editor .td-form-row select { flex: 1 1 100%; } }
 .hw-bodyleft { color: #2560a8; font-weight: 600; }
-.hw-days { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 10px; font-size: 15px; color: #5e594d; }
-.hw-days button { min-height: 44px; min-width: 44px; padding: 0 9px; border-radius: 10px; border: 1.5px solid #a39a80; background: #fff; font-size: 16px; color: #33302a; }
+.hw-days { display: flex; align-items: center; gap: 4px; margin: 8px 0 10px; font-size: 13px; line-height: 1.15; color: #5e594d; }
+.hw-days button { flex: 1 1 auto; max-width: 64px; min-height: 38px; min-width: 0; padding: 0 3px; border-radius: 10px; border: 1.5px solid #a39a80; background: #fff; font-size: 15px; color: #33302a; }
 .hw-days button[data-on="1"] { background: #5B6236; border-color: #5B6236; color: #fff; }
 .hw-rider h3 { margin: 0; font-family: "Archivo", sans-serif; font-weight: 800; font-size: 20px; color: #3d4224; }
 .hw-rider .td-link { margin-top: 14px; }
 .hw-extras { border-top: 1px dashed #ddd3bd; padding: 9px 0 4px; font-size: 15px; color: #5e594d; }
 .hw-extras > b { font-family: "Archivo Narrow", sans-serif; font-size: 17px; color: #33302a; }
-.hw-extras > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; }
+.hw-extras > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; min-height: 40px; }
+.hw-extras > div > span { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hw-extras > div > .td-link { flex: none; min-height: 40px; padding: 0 2px; }
+.hw-extras q { flex: 0 0 100%; padding-bottom: 6px; color: #33302a; font-style: italic; line-height: 1.35; overflow-wrap: anywhere; }
 .hw-add { width: 100%; min-height: 46px; margin: 8px 0 10px; border-radius: 10px; border: 1.5px dashed #5B6236; background: transparent; font-size: 16px; color: #3d4224; }
 .hw-rider .hw-opts button[data-k="r"] { color: #b82f26; border-color: #b82f26; } .hw-rider .hw-opts button[data-k="g"] { color: #2f7a2b; border-color: #2f7a2b; }
 .hw-rider .hw-opts button[data-k="b"] { color: #2560a8; border-color: #2560a8; } .hw-rider .hw-opts button[data-k="o"] { color: #6a5a3c; border-color: #6a5a3c; }
-.hw-note { display: block; font-size: 15px; color: #5e594d; } .hw-note q { color: #33302a; font-style: italic; overflow-wrap: anywhere; } .hw-note .td-link { min-height: 40px; }
 .hw-notefield { display: block; font-weight: 600; font-size: 16px; margin: 10px 0; } .hw-notefield span { font-weight: 400; color: #6d675a; font-size: 14px; }
 .hw-notefield textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 10px; border: 1.5px solid #a59f8a; border-radius: 10px; font-family: inherit; font-size: 16px; font-weight: 400; line-height: 1.4; background: #fff; }
 .hw-ask { margin: 12px 0 8px; font-size: 16px; }
 .hw-instead { min-height: 44px; align-self: flex-start; } .hw-didlist { margin-top: 12px; }
-.hw-did { display: inline-block; margin-right: 12px; }
+/* sized like Meghann's fuel tracker: 45px rows, 36px circles, one small line */
+.hw-goal { min-height: 36px; gap: 8px; padding: 4px 0; }
+.hw-goal > div:first-child { flex: 1; } .hw-goal .hw-pips { flex: none; flex-wrap: nowrap; gap: 6px; }
+.hw-goal b { font-size: 16px; line-height: 18px; }
+.hw-row div > .hw-line { display: flex; align-items: center; gap: 8px; height: 17px; font-size: 13.5px; line-height: 17px; white-space: nowrap; }
+.hw-line > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* taller than the line it sits on, so it is easy to tap */
+.hw-line .hw-notelink { flex: none; min-height: 0; padding: 11px 6px; margin: 0 -6px; font-size: 13.5px; line-height: 17px; }
+.hw-goal .hw-pips button { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border-width: 2.5px; border-radius: 50%; font-size: 17px; }
+.hw-goal .hw-pips button::after { content: ""; position: absolute; inset: -6px -5px; }
+.hw-goal .hw-pips .pn-av { width: 27px; height: 27px; margin: 0; font-size: 14px; box-shadow: none; border: 1.5px solid #fff; box-sizing: border-box; }
+@media (max-width: 400px) { .hw-goal .hw-pips { gap: 4px; } .hw-goal .hw-pips button { width: 34px; height: 34px; } }
+.hw-notepick { width: 100%; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 2px; border: 0; border-top: 1px dashed #ddd3bd; background: none; text-align: left; font-size: 16px; color: #33302a; }
+.hw-notepick b { flex: none; min-width: 44px; } .hw-notepick span { font-family: "Source Sans 3", sans-serif; font-weight: 400; overflow-wrap: anywhere; } .hw-notepick .pn-av { margin: 0; }

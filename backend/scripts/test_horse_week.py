@@ -73,6 +73,9 @@ W.tick(W.TickBody(id=fun, on=False))
 assert tally("DeNozzo")["Fun ride"] == 0 and tally("DeNozzo")["Practice ride"] == 1
 
 # Qu's walk on the Today list the same day as a logged walk counts once
+con = today_list._db()
+con.execute("INSERT INTO today_items (horse,text,per_week) VALUES ('Qu','Hand walk, 15 min',5)")
+con.commit()
 qu = next(i for i in today_list.today_payload()["items"] if i["horse"] == "Qu")
 today_list.tick(today_list.TickBody(item_id=qu["id"], slot="Done", who="Sydney"))
 assert tally("Qu")["Walk, in hand or under saddle"] == 2
