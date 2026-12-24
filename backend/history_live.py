@@ -57,6 +57,7 @@ REFRESH_SECONDS = int(os.environ.get("CLICKUP_HISTORY_REFRESH_SECONDS", "600"))
 DAYS_BACK = int(os.environ.get("HISTORY_DAYS_BACK", "400"))
 FULL_EVERY = int(os.environ.get("HISTORY_FULL_REFRESH_SECONDS", str(6 * 3600)))  # catches deletions
 PHOTO_BUDGET = int(os.environ.get("HISTORY_PHOTO_BUDGET", "40"))  # downloads per refresh
+MAX_PAGES = 500          # 100 tasks each; only there to end a loop that never ends
 RECHECK_MS = 2 * 86400 * 1000
 
 F_ANIMAL = "5d51bbad-2a7b-4179-94d8-b9440b8f4922"
@@ -519,8 +520,10 @@ def _fetch(session, list_id, since_ms, **extra):
         last = payload.get("last_page", True)
         del payload
         yield from batch
-        if last or not batch or page > 30:
+        if last or not batch:
             break
+        if page >= MAX_PAGES:           # oldest come first, so stopping here loses the newest
+            raise RuntimeError(f"list {list_id} has more than {MAX_PAGES} pages")
         page += 1
 
 

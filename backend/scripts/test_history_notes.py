@@ -115,6 +115,16 @@ H.HISTORY.posts = [{"id": "a", "source": "training", "when": 1, "horse": "Dahlia
 got = {p["id"]: (p["tags"], p.get("own_tag")) for p in H.history_payload()["posts"] if p["source"] != "note"}
 assert got == {"a": (["ride", "dahlia"], "dahlia"), "b": (["denozzo"], None), "c": ([], None)}, got
 
+# The Health Log passed 3,200 records on 2026-12-24 and the newest fell off the end
+class Long:
+    def get(self, url, params=None, **k):
+        n = params["page"]
+        return type("P", (), {"raise_for_status": lambda s: None,
+                              "json": lambda s: {"tasks": [{"id": f"p{n}"}], "last_page": n == 45}})()
+
+
+assert [t["id"] for t in H._fetch(Long(), "x", 0)][-1] == "p45", "every page is read"
+
 # Edit and delete, PIN only, against a pretend ClickUp
 import history_edit as E
 
