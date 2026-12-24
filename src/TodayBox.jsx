@@ -53,6 +53,15 @@ export function WhoPicker({ onPick, onCancel, title = "Who's ticking?" }) {
   );
 }
 
+/* The same question in front of everything. Inline it opened below a long list, off a
+   phone's screen, so a first tick looked like it did nothing (Maddie, 2026-12-24). */
+export function WhoPopup(props) {
+  return createPortal(
+    <div className="td-editor-bg" onClick={(e) => e.target === e.currentTarget && props.onCancel()}>
+      <div className="td-editor td-whopop"><WhoPicker {...props} /></div>
+    </div>, document.body);
+}
+
 export default function TodayBox() {
   const [data, setData] = useState(null);
   const [err, setErr] = useState("");
@@ -143,7 +152,7 @@ export default function TodayBox() {
         })}
       </ul>
       {asking && (
-        <WhoPicker
+        <WhoPopup
           onCancel={() => setAsking(null)}
           onPick={(n) => { setName(n); setWho(n); const a = asking; setAsking(null); send("/api/today/tick", { item_id: a.item.id, slot: a.s.slot, who: n }); }}
         />

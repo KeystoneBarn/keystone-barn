@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { HORSE_COLOR } from "./data";
-import { WhoPicker } from "./TodayBox";
+import { WhoPopup } from "./TodayBox";
 import { bodyLeft, buildPlan, doneToday, left, swap, tally, why } from "./horsePlan";
 import { Person } from "./Person";
 import { AttachBar, FileList } from "./Attach";
@@ -115,7 +115,7 @@ export default function HorseWeek() {
       {data.autolog && (tab === "horse" || tab === "month") && <p className="hw-more">Ticks go into the Training Log by themselves after about 10 minutes, so there's time to undo.</p>}
       {!data.log_live && <p className="hw-quiet">Can't read the Training Log right now, so only rides ticked here are counted.</p>}
       {asking && (
-        <WhoPicker onCancel={() => setAsking(null)}
+        <WhoPopup onCancel={() => setAsking(null)}
           onPick={(n) => { saveName(n); const a = asking; setAsking(null); if (a.ride) setRiding({ ...a, body: { ...a.body, who: n } }); else send(a.path, { ...a.body, who: n }); }} />
       )}
       {adding && createPortal(<AddExtra {...adding} today={data.date} onClose={() => setAdding(null)}
