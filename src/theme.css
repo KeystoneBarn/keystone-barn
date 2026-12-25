@@ -1301,6 +1301,12 @@ a.bb-contact .bb-phone { white-space: nowrap; }   /* a number never breaks; long
 .tm-hit { fill: none; stroke: transparent; stroke-width: 40; stroke-linecap: round; cursor: pointer; }
 .tm-lane { fill: none; stroke: #d8c25a; stroke-width: 16; stroke-linecap: round; opacity: 0.9; pointer-events: none; }
 .tm-gate { stroke: #5a2618; stroke-width: 7; stroke-linecap: round; stroke-dasharray: 4 5; pointer-events: none; }
+.tm-yard { fill: #efe6d2; stroke: #6b5a3e; stroke-width: 2.5; pointer-events: none; }
+.tm-pad { fill: #e3e8d3; stroke: #6b5a3e; stroke-width: 2; pointer-events: none; }
+.tm-padline { stroke: #6b5a3e; stroke-width: 1.5; stroke-dasharray: 4 4; pointer-events: none; }
+.tm-padnum { font-family: "Archivo Narrow", sans-serif; font-weight: 700; font-size: 18px; fill: #6b6a55; pointer-events: none; }
+.tm-hay { font-family: "Archivo Narrow", sans-serif; font-weight: 700; font-size: 17px; text-transform: uppercase; letter-spacing: 0.06em; fill: #8a5a12; pointer-events: none; }
+.tm-arrow { fill: none; stroke: #3d4a55; stroke-width: 2.5; stroke-linecap: round; pointer-events: none; }
 .tm-water { fill: #3b82c4; stroke: #fff; stroke-width: 3; pointer-events: none; }
 .tm-note { font-family: "Archivo Narrow", sans-serif; font-style: italic; font-size: 15px; fill: #3d4a55; pointer-events: none; }
 .tm-track-label { font-family: "Archivo Narrow", sans-serif; font-weight: 700; font-size: 22px; letter-spacing: 0.08em; text-transform: uppercase; fill: #2f4d1f; cursor: pointer; }
@@ -1311,8 +1317,8 @@ a.bb-contact .bb-phone { white-space: nowrap; }   /* a number never breaks; long
 .tm-pen-name { font-size: 18px; }
 /* real-angle barn map: its view box is about twice as wide, so text is set larger */
 .pm-svg.pm-real { max-width: 640px; }
-.pm-real .pm-hname.sm { font-size: 32px; }
-.pm-real .pm-pad-name { font-size: 40px; }
+.pm-real .pm-hname.sm { font-size: 27px; }
+.pm-real .pm-pad-name { font-size: 36px; }
 .pm-real .pm-small-label { font-size: 15px; }
 .pm-real .pm-barn-label { font-size: 40px; }
 .pm-real .pm-aisle-label { font-size: 26px; }
@@ -1321,6 +1327,39 @@ a.bb-contact .bb-phone { white-space: nowrap; }   /* a number never breaks; long
 .pm-real .tm-pasture-label { font-size: 26px; }
 .pm-real .tm-pasture-sub { font-size: 18px; }
 .pm-real .tm-pen-label { font-size: 16px; }
+/* barn details (Dec 2026 drawings) */
+.pm-indoor { fill: #e6d3ac; pointer-events: none; }
+.pm-halfwall { stroke: #5a2618; stroke-width: 3; pointer-events: none; }
+.pm-wall { stroke: #5a2618; stroke-width: 3; pointer-events: none; }
+.pm-bay { fill: #cfdfe4; stroke: none; pointer-events: none; }
+.pm-cover { fill: #6b5a3e; fill-opacity: 0.13; stroke: #6b5a3e; stroke-width: 2; stroke-dasharray: 7 5; pointer-events: none; }
+.pm-slider { fill: none; stroke: #5a2618; stroke-width: 5; pointer-events: none; }
+.pm-shelter { fill: none; stroke: #4a4a4a; stroke-width: 4; stroke-linejoin: miter; pointer-events: none; }
+.pm-trough { fill: #d9a93a; stroke: #7a5a12; stroke-width: 2.5; pointer-events: none; }
+.pm-basket { fill: #f0cf73; stroke: #7a5a12; stroke-width: 2.5; pointer-events: none; }
+.pm-hill { fill: #8fa37a; fill-opacity: 0.3; stroke: #7d9168; stroke-width: 2; pointer-events: none; }
+.pm-tree { pointer-events: none; }
+.pm-tree rect { fill: #6b4a2b; }
+.pm-tree circle { fill: #4f7a3a; }
+.pm-tree text { font-family: "Source Sans 3", sans-serif; font-style: italic; font-size: 20px; fill: #3d4224; }
+.pm-gate { fill: none; stroke: #6b5a3e; stroke-width: 9; pointer-events: none; }
+.pm-gate.in { stroke: #fffdf5; stroke-width: 5; }
+.pm-room-num { font-family: "Archivo Narrow", sans-serif; font-weight: 700; font-size: 21px; fill: #5a4a3a; pointer-events: none; }
+.pm-dot { stroke: #fff; stroke-width: 2; pointer-events: none; }
+.pm-key { list-style: none; margin: 10px auto 0; padding: 0; max-width: 560px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; font-size: 13px; color: var(--ink-2); }
+.pm-key li { display: flex; align-items: center; gap: 6px; }
+.pm-key svg { width: 24px; height: 17px; }
+.pm-close-h { margin: 18px 0 8px; text-align: center; font-size: 17px; }
+.pm-svg.pm-closeup { max-width: 440px; }
+.pm-closeup .pm-barn, .pm-closeup .pm-slider { stroke-width: 2.4; }
+.pm-closeup .pm-stall, .pm-closeup .pm-porch, .pm-closeup .pm-wall, .pm-closeup .pm-halfwall { stroke-width: 1.6; }
+.pm-closeup .pm-porch { stroke-dasharray: none; stroke: #5a2618; }
+.pm-door.close { stroke-width: 3.2; }
+.pm-c-label { font-family: "Archivo Narrow", sans-serif; font-weight: 700; font-size: 9.5px; fill: #3d3024; text-anchor: middle; pointer-events: none; }
+.pm-c-note { font-family: "Archivo Narrow", sans-serif; font-weight: 600; font-size: 8px; fill: #3d3024; text-anchor: middle; pointer-events: none; }
+.pm-closeup .pm-hname { font-size: 7.6px; }
+.pm-closeup .pm-hname.long { font-size: 6.6px; }
+.pm-closeup .pm-hay { font-size: 7.5px; }
 
 /* ---------------------------------------------------------------- symptom guide (Products page) */
 .sg-wrap { margin: 18px 0 8px; display: grid; gap: 16px; }

@@ -10,7 +10,7 @@
   Anything missing (no token, ClickUp down) just leaves that section off.
 */
 import { useEffect, useMemo, useState } from "react";
-import { BUCKET_SIZE, HORSE_COLOR, PADDOCKS, locationIdFor } from "./data";
+import { BUCKET_SIZE, HORSE_COLOR, PADDOCKS, currentSpot, locationIdFor } from "./data";
 import { isHorseCareContact, telHref, useContacts } from "./useContacts";
 import { BUCKET_PRODUCTS, STATIC_BUCKETS, WEIGHTS, hayFor, mergeLiveBuckets } from "./bucketData";
 import { useFeedBuckets } from "./useFeedBuckets";
@@ -138,9 +138,9 @@ function StallCard({ name, data, bucket, locations, board }) {
   const first = weights.slice(-12)[0];
 
   // A board spot from before the Oct 2026 eight-paddock fence reads as home.
-  const saved = locations?.[name];
+  const saved = currentSpot(locations?.[name]);
   const locId = locationLabel(saved) ? saved : locationIdFor(prof["Lives In"]);
-  const mates = saved ? Object.keys(locations).filter((h) => h !== name && locations[h] === saved) : [];
+  const mates = saved ? Object.keys(locations).filter((h) => h !== name && currentSpot(locations[h]) === saved) : [];
 
   const watch = (board?.watch || []).filter((w) => w.horse === name);
   const upcoming = (board?.upcoming || []).filter((u) => (u.horses?.length ? u.horses : [u.horse]).includes(name));

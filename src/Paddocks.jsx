@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { PADDOCKS, PADDOCK_META, HORSE_COLOR, CONTACTS, ZONES, locationIdFor } from "./data";
+import { PADDOCKS, PADDOCK_META, HORSE_COLOR, CONTACTS, ZONES, currentSpot, locationIdFor } from "./data";
 import PaddockMap from "./PaddockMap";
 import TrackMap from "./TrackMap";
 
@@ -23,7 +23,10 @@ PADDOCKS.forEach((p) => {
 const KNOWN_IDS = new Set(ALL_LOCATIONS.map((l) => l.id));
 const clean = (a) => {
   const out = { ...INITIAL_ASSIGNMENTS };
-  for (const [h, id] of Object.entries(a || {})) if (KNOWN_IDS.has(id)) out[h] = id;
+  for (const [h, spot] of Object.entries(a || {})) {
+    const id = currentSpot(spot);
+    if (KNOWN_IDS.has(id)) out[h] = id;
+  }
   return out;
 };
 

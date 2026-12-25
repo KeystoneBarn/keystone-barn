@@ -8,15 +8,18 @@
     - Track 2 runs west from Track 1 around the Hill Pasture.
     - Track 3 is the loop around the pond (Pond Pasture), joined to Track 2
       at its west end and its south-east corner.
-    - The tracks join the arena ONLY through the gate between the round pen
-      and the main arena.
+    - Updated from Meghann's drawing of 2026-12-24: the outdoor arena sits in a
+      fenced yard as wide as the paddocks, with the hay area at its north end;
+      the round pen is outside that yard, off its north side. Track 1 joins the
+      yard at its north-west corner. Gates are where she drew them, set onto
+      the photo's shapes. The gallop track is off the map to the south.
     - Waterers: Track 1 near the arena's south corner, and Track 3's east side.
-  The arena and barn are where the photo has them; the round pen and gate
-  positions are from her earlier description.
+  The arena and barn are where the photo has them. The yard, paddocks and round
+  pen are placed in the barn's frame (see PaddockMap) through bp().
 */
 import { HORSE_COLOR } from "./data";
 
-const VIEW = "20 100 900 600";
+const VIEW = "20 96 918 604";
 const path = (s) => "M " + s.trim().split(/\s+/).join(" L ");
 
 const TRACKS = [
@@ -54,8 +57,44 @@ const PASTURES = [
 
 const ARENA = "632,232 713,280 604,436 537,394";
 const ARENA_LABEL = [612, 362];
-const ROUND_PEN = { cx: 640, cy: 271, r: 22 };
-const GATE = [[611, 292], [641, 310]];      // round pen <-> main arena
+// Barn-frame point (PaddockMap's units) -> this map.
+const bp = (x, y) => [729 + x * 0.2967 - y * 0.1731, 283 + x * 0.1833 + y * 0.3038];
+const poly = (...p) => p.map(([x, y]) => bp(x, y).map((v) => v.toFixed(1)).join(",")).join(" ");
+const YARD = poly([-395, -192], [0, -192], [0, 625], [-395, 625]);
+const PADS = [
+  poly([0, -192], [424, -192], [600, -96], [600, 0], [0, 0]),
+  poly([0, 260], [600, 260], [600, 625], [0, 625]),
+];
+const PAD_LINES = [[[240, -192], [240, 0]], [[400, -192], [400, 0]], [[118, 260], [118, 625]], [[240, 260], [240, 625]]];
+const PAD_NUMS = [[1, 60, -96], [2, 180, -96], [3, 320, -96], [4, 490, -80], [5, 500, 440], [6, 320, 440], [7, 180, 440], [8, 60, 440]];
+const [PX, PY] = bp(-205, -325);
+const PEN_R = 35;                                          // 60' across, at the barn's scale (78' wide)
+const ROUND_PEN = { cx: PX, cy: PY, r: PEN_R };
+const HAY = bp(-150, -88);
+const ALONG = [[0.85, 0.526], [-0.495, 0.869]];            // the barn's long and short directions
+// Gates: centre, then the direction the gate runs (any length).
+const GATES = [
+  // arena yard: to Track 1, out the south-west corner, south side x2, north side x2, Paddock 8, Paddock 1
+  [...bp(-395, -110), ...ALONG[1]], [...bp(-395, 585), ...ALONG[1]],
+  [...bp(-325, 625), ...ALONG[0]], [...bp(-28, 625), ...ALONG[0]],
+  [...bp(-345, -192), ...ALONG[0]], [...bp(-70, -192), ...ALONG[0]],
+  [...bp(0, 370), ...ALONG[1]], [...bp(0, -68), ...ALONG[1]],
+  // round pen
+  [PX - 0.7 * PEN_R, PY + 0.71 * PEN_R, 0.71, 0.7],
+  // Track 1 to outside: by the yard (north, south), and up by Track 2
+  [618, 157, 20, 18], [491, 354, 36, 31], [447, 154, 46, -24],
+  // Obstacle: north-east and south-east corners, and its west side
+  [583, 184, 61, 26], [485, 327, 50, 37], [444, 280, 11, 55],
+  // Track 1 | Track 2 (north and south arms), Hill <-> Track 1
+  [404, 172, 3, -10], [417, 309, 3, 10], [424, 232, 13, 60],
+  // Track 2 | Track 3 at the north-west, and the lane between Hill and Pond
+  [253, 194, 10, 4], [258, 240, 8, -6], [270, 224, 20, 45],
+  // the south-west corner: Pond, Track 2 | Track 3, Hill
+  [334, 348, 45, 58], [371, 325, 4, 10], [337, 307, 67, 68],
+].map(([x, y, dx, dy]) => {
+  const k = 11 / Math.hypot(dx, dy);
+  return [x - dx * k, y - dy * k, x + dx * k, y + dy * k];
+});
 const BARN = "729,283 907,393 862,472 684,362";
 const BARN_LABEL = [796, 382], BARN_DEG = 31.7;
 const WATERERS = [[508, 347], [401, 503]];
@@ -83,6 +122,18 @@ export default function TrackMap({ horsesAt, selected, onPick, onPlace, isTarget
             className={"tm-pasture" + (isTarget(p.id) ? " target" : "")} onClick={() => place(p.id)} />
         ))}
 
+        {/* paddocks and the arena yard, faint */}
+        <polygon points={YARD} className="tm-yard" />
+        {PADS.map((p) => <polygon key={p} points={p} className="tm-pad" />)}
+        {PAD_LINES.map(([a, b], i) => {
+          const [x1, y1] = bp(...a), [x2, y2] = bp(...b);
+          return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} className="tm-padline" />;
+        })}
+        {PAD_NUMS.map(([n, x, y]) => {
+          const [cx, cy] = bp(x, y);
+          return <text key={n} x={cx} y={cy + 6} textAnchor="middle" className="tm-padnum">{n}</text>;
+        })}
+
         {/* arena + round pen + barn */}
         <polygon points={ARENA} className={"tm-arena" + (isTarget("zone-Outdoor Arena") ? " target" : "")}
           onClick={() => place("zone-Outdoor Arena")} />
@@ -100,9 +151,15 @@ export default function TrackMap({ horsesAt, selected, onPick, onPlace, isTarget
           </g>
         ))}
 
-        {/* the one gate into the track system */}
-        <line x1={GATE[0][0]} y1={GATE[0][1]} x2={GATE[1][0]} y2={GATE[1][1]} className="tm-gate" />
-        <text x={GATE[1][0] - 22} y={GATE[1][1] + 24} textAnchor="middle" className="tm-note">gate to tracks</text>
+        {GATES.map(([x1, y1, x2, y2], i) => (
+          <g key={i}>
+            <line x1={x1} y1={y1} x2={x2} y2={y2} className="pm-gate" />
+            <line x1={x1} y1={y1} x2={x2} y2={y2} className="pm-gate in" />
+          </g>
+        ))}
+        <text x={HAY[0]} y={HAY[1] + 5} textAnchor="middle" className="tm-hay">Hay</text>
+        <text x={520} y={612} textAnchor="middle" className="tm-note">to the gallop track</text>
+        <path d="M 490,628 L 548,664 M 548,664 l -14,-1 M 548,664 l -7,-12" className="tm-arrow" />
 
         {WATERERS.map(([x, y]) => (
           <g key={x + "," + y}>
@@ -149,8 +206,8 @@ export default function TrackMap({ horsesAt, selected, onPick, onPlace, isTarget
         </g>
       </svg>
       <figcaption className="pm-cap">
-        Outdoor arena &amp; track system, west of the barn. The tracks connect only through the gate
-        between the round pen and the arena. Traced from the Dec 2026 aerial photo.
+        Arena yard, round pen and tracks, west of the barn, north up. White bars are gates.
+        Shapes traced from the Dec 2026 aerial photo.
       </figcaption>
     </figure>
   );

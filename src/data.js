@@ -596,26 +596,21 @@ export const BUCKET_SIZE = {
   Linka: "Big", Tammy: "Big", Qu: "Big", Dahlia: "Big", Ratatouille: "Big", DeNozzo: "Big",
 };
 
-// Eight paddocks since Oct 2026 (new fence run ahead of Denozzo and
-// Ratatouille): 1-4 across the north side west to east, 5-8 across the south
-// east to west (clockwise, like the old four). Each paddock is its own spot on
-// the board, id "paddock-3". (Ids changed from "pad-..." so spots saved under
-// the old four-paddock and paired layouts fall back to home, not to a
-// different paddock that happens to share the number.)
-// `horses` is only the fallback home when ClickUp profiles can't be read.
+// Eight paddock numbers, six spaces: the electric fences between 1|2 and 5|6
+// came down in Dec 2026, so each pair is one spot on the board. 1-4 run west to
+// east on the north side, 5-8 east to west on the south. Ids are
+// "paddock-<first number>"; currentSpot() reads spots saved before the change.
+// `horses` is only the fallback home when ClickUp profiles can't be read (as of Dec 24, 2026).
 export const PADDOCKS = [
-  // 1-4 as moved on Nov 7, 2026
-  { id: "1", name: "Paddock 1", corner: "NW", horses: ["Ratatouille"] },
-  { id: "2", name: "Paddock 2", corner: "N", horses: ["DeNozzo"] },
-  { id: "3", name: "Paddock 3", corner: "N", horses: ["Qu"] },
-  { id: "4", name: "Paddock 4", corner: "NE", horses: ["Dahlia"] },
-  // Paddock 6 is flexible turnout that can open to the 5 or 7 group; these are
-  // primary assignments (clarified Nov 14, 2026), not who can be in 6 today.
-  { id: "5", name: "Paddock 5", corner: "SE", horses: ["Hugo", "Tammy", "Linka"] },
-  { id: "6", name: "Paddock 6", corner: "S", horses: ["Mickey"] },
-  { id: "7", name: "Paddock 7", corner: "S", horses: ["Avelin"] },
-  { id: "8", name: "Paddock 8", corner: "SW", horses: ["Stendahl", "Ulyssa"] },
+  { id: "1", name: "Paddocks 1 & 2", corner: "NW", horses: ["Mickey", "Ulyssa", "Avelin", "Stendahl", "Linka", "Tammy"] },
+  { id: "3", name: "Paddock 3", corner: "N", horses: [] },
+  { id: "4", name: "Paddock 4", corner: "NE", horses: [] },
+  { id: "5", name: "Paddocks 5 & 6", corner: "SE", horses: ["Hugo", "Ratatouille", "DeNozzo"] },
+  { id: "7", name: "Paddock 7", corner: "S", horses: ["Qu", "Dahlia"] },
+  { id: "8", name: "Paddock 8", corner: "SW", horses: [] },
 ];
+const JOINED = { "paddock-2": "paddock-1", "paddock-6": "paddock-5" };
+export const currentSpot = (id) => JOINED[id] || id;
 
 export const ZONES = [
   { name: "Track 1", type: "track" },
@@ -645,15 +640,15 @@ export function locationIdFor(text) {
   if (/(^|\b)(s|south)\s*porch|porch\s*(s|south)\b/.test(t)) return "zone-Porch S";
   // "Paddocks 3 & 4" (the old paired wording) lands on the first number
   if ((m = /paddocks?\s*(\d)/.exec(t))) {
-    const p = PADDOCKS.find((pp) => pp.id === m[1]);
-    return p ? "paddock-" + p.id : null;
+    const id = currentSpot("paddock-" + m[1]);
+    return PADDOCKS.some((p) => "paddock-" + p.id === id) ? id : null;
   }
   const z = ZONES.find((zz) => zz.name.toLowerCase() === t);
   return z ? "zone-" + z.name : null;
 }
 
 export const PADDOCK_META = {
-  effective: "Effective Oct 10, 2026",
+  effective: "Effective Dec 24, 2026",
   extras: [
     "Tracks, pastures, and arenas are shared rotational turnout, not permanent assignments.",
     "Hugo and Dahlia do not go out together. Aug 21, 2026: pinned ears, galloping the fence, kicking through it.",
