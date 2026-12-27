@@ -1,10 +1,11 @@
 /*
   The Barn Board — the landing tab. A corkboard with three kinds of paper:
 
-  - Today at the barn (TodayBox.jsx): the short shared tick list, on top.
-  - The horses' week (HorseWeek.jsx): weekly goals per horse and today's plan.
-  - Team notes: anyone with the link can pin or pull one (no login, same as
-    Paddocks). Stored by the backend in SQLite.
+  - Team notes, on top: anyone with the link can pin or pull one (no login,
+    same as Paddocks). Stored by the backend in SQLite. They got buried once
+    (Meghann, 2026-12-26), so nothing tall goes above them.
+  - Today at the barn (TodayBox.jsx): the short shared tick list, then a
+    one-line link to The horses' week, which has its own tab.
   - Coming Up: open ClickUp Horse Health Log tasks with a due date in the next
     four weeks — appointments, treatments, vaccines, dewormers, labs, shows —
     plus experiment start/end dates. The backend folds the same task for
@@ -18,7 +19,6 @@ import { HORSE_COLOR } from "./data";
 import { telHref, useContacts } from "./useContacts";
 import { BlanketAlert } from "./Blankets";
 import TodayBox from "./TodayBox";
-import HorseWeek from "./HorseWeek";
 import { Person } from "./Person";
 
 const API = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.DEV)
@@ -202,7 +202,7 @@ function TeamNote({ n, i, onRemove }) {
   );
 }
 
-export default function Board({ onBlankets }) {
+export default function Board({ onBlankets, onWeek }) {
   const [notesData, reloadNotes] = useJSON("/api/board/notes", NOTE_POLL_MS);
   const [board] = useJSON("/api/board", BOARD_POLL_MS);
   const notes = notesData?.notes || [];
@@ -250,19 +250,19 @@ export default function Board({ onBlankets }) {
         <div className="bb-sub">{updated ? `Updated ${updated}` : "Loading from ClickUp…"}</div>
       </header>
 
-      <TodayBox />
-      <HorseWeek />
-
       <div className="bb-top">
-        <BlanketAlert onOpen={onBlankets} />
         <NoteComposer onPosted={reloadNotes} />
+        {notes.length > 0 && (
+          <div className="bb-notes">
+            {notes.map((n, i) => <TeamNote key={n.id} n={n} i={i} onRemove={remove} />)}
+          </div>
+        )}
+        <TodayBox />
+        <button className="bb-weeklink" onClick={onWeek}>
+          <span>🗓️ The horses' week</span><span className="bb-plus">Open ›</span>
+        </button>
+        <BlanketAlert onOpen={onBlankets} />
       </div>
-
-      {notes.length > 0 && (
-        <div className="bb-notes">
-          {notes.map((n, i) => <TeamNote key={n.id} n={n} i={i} onRemove={remove} />)}
-        </div>
-      )}
 
       <div className="bb-main">
         <div className="bb-paper bb-coming" style={{ "--paper": "#f2f6d2", "--tilt": "-0.4deg" }}>

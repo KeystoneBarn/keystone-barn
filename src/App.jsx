@@ -43,12 +43,15 @@ import Vet from "./Vet";
 import Blankets from "./Blankets";
 import History from "./History";
 import Equipment from "./Equipment";
+import HorseWeek from "./HorseWeek";
+import Pets from "./Pets";
 
 
 
 // Tab badges are counted from the same live data each tab shows, so they
 // can't drift from what's on the tab.
 const buildTabs = ({ products, herd, tack, experiments }) => [
+  { id: "week", label: "Horses' Week", icon: "🗓️" },
   { id: "visits", label: "Visits", icon: "📋" },
   { id: "history", label: "History", icon: "📖" },
   { id: "blankets", label: "Blankets", icon: "🧥" },
@@ -61,6 +64,7 @@ const buildTabs = ({ products, herd, tack, experiments }) => [
   { id: "equipment", label: "Equipment", icon: "🚜" },
   { id: "therapies", label: "Therapies", icon: "🌿" },
   { id: "products", label: "Products", count: products, icon: "🧴" },
+  { id: "animals", label: "Other Animals", icon: "🐾" },
 ];
 
 // Therapy guides live under one Therapies tab so the nav stays short.
@@ -92,7 +96,7 @@ function useNavHidden() {
 
 // The open tab lives in the address (#care/weight), so a copied link opens
 // the same spot. The home-screen app has no address bar, hence CopyLink.
-const TAB_IDS = ["board", "history", "blankets", "products", "horses", "buckets", "tack", "equipment", "experiments", "paddocks", "therapies", "care", "visits"];
+const TAB_IDS = ["board", "week", "history", "blankets", "products", "horses", "buckets", "tack", "equipment", "experiments", "paddocks", "therapies", "care", "visits", "animals"];
 const tabFromHash = () => {
   let t = window.location.hash.replace(/^#/, "").split("/")[0];
   if (t === "vet") t = "visits"; // the tab's old name; links already texted out still work
@@ -187,7 +191,8 @@ export default function App() {
       </nav>
 
       <main className="wrap">
-        {tab === "board" && <Board onBlankets={() => setTab("blankets")} />}
+        {tab === "board" && <Board onBlankets={() => setTab("blankets")} onWeek={() => { setTab("week"); window.scrollTo(0, 0); }} />}
+        {tab === "week" && <HorseWeek />}
         {tab === "history" && <History />}
         {tab === "blankets" && <Blankets />}
         {tab === "products" && (
@@ -201,6 +206,7 @@ export default function App() {
         {tab === "buckets" && <Buckets />}
         {tab === "tack" && <TackBoard />}
         {tab === "equipment" && <Equipment />}
+        {tab === "animals" && <Pets />}
         {tab === "experiments" && (
           <Experiments onGuide={(g) => { setTherapy(g === "surefoot.html" ? "surefoot" : "redlight"); setTab("therapies"); }} />
         )}

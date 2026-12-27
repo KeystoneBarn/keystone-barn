@@ -1064,15 +1064,32 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* team notes */
 .bb-top { display: grid; gap: 18px; grid-template-columns: 1fr; align-items: start; margin-bottom: 22px; }
 .bb-top .bl-alert { margin: 0; }
-@media (min-width: 820px) { .bb-top:has(> :nth-child(2)) { grid-template-columns: 1.2fr 1fr; } }   /* blanket + note side by side on laptops */
+/* laptops: note and blanket side by side on top, the rest full width below */
+@media (min-width: 820px) {
+  .bb-top { grid-template-columns: 1fr 1.2fr; }
+  .bb-top > * { grid-column: 1 / -1; }
+  .bb-top:has(> .bl-alert) > .bb-composer { grid-column: 1; }
+  .bb-top:has(> .bl-alert) > .bb-notes { grid-column: 1; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+  .bb-top > .bl-alert { grid-column: 2; grid-row: 1; }
+  .bb-top:has(> .bb-notes) > .bl-alert { grid-row: 1 / span 2; }
+  .bb-top:has(> .bb-notes) { grid-template-rows: auto 1fr; }
+}
 .bb-compose-open {   /* phones: the note box stays one line until tapped */
   display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
   border: 0; background: none; padding: 0; text-align: left;
 }
 .bb-compose-open .bb-head { margin: 0; }
 .bb-compose-open .bb-plus { font-family: "Archivo Narrow", sans-serif; font-weight: 700; font-size: 14px; color: var(--galv); }
+.bb-weeklink {   /* one line: the week itself has its own tab */
+  width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin: 0; padding: 0 18px; border: 0; border-radius: 2px; background: #fffdf5; color: #3a3326; cursor: pointer;
+  font-family: "Archivo Narrow", sans-serif; font-weight: 700; font-size: 16px; text-align: left;
+  box-shadow: 0 2px 3px rgba(40,25,10,0.18), 0 12px 18px -12px rgba(40,25,10,0.45);
+}
+.bb-weeklink .bb-plus { font-size: 14px; color: var(--galv); }
 .bb-composer[data-closed="1"] { padding: 16px 18px 14px; }
-.bb-notes { display: grid; gap: 18px; grid-template-columns: 1fr; margin-bottom: 26px; }
+.bb-notes { display: grid; gap: 18px; grid-template-columns: 1fr; margin-bottom: 4px; }
+.bb-top .td-box { margin: 0; }
 @media (min-width: 620px) { .bb-notes { grid-template-columns: repeat(2, 1fr); } }
 @media (min-width: 920px) { .bb-notes { grid-template-columns: repeat(3, 1fr); } }
 .bb-note-text { margin: 0; font-size: 17px; line-height: 1.45; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -1,33 +1,33 @@
-/* "The horses' week" on the Barn Board. Shares .td-* pieces with today.css.
+/* "The horses' week" tab. Shares .td-* pieces with today.css.
    Type colors are the whiteboard's key: red rides, green ground, blue body. */
-.hw-box { margin: 0 0 18px; padding-top: 24px; --r: #b82f26; --g: #2f7a2b; --b: #2560a8; --o: #6a5a3c; }
+.hw-box { margin: 20px 0 18px; padding: 18px 16px 12px; --r: #b82f26; --g: #2f7a2b; --b: #2560a8; --o: #6a5a3c; }
 .hw-box button, .hw-editor button { font-family: "Archivo Narrow", sans-serif; font-weight: 700; }
 .hw-name { display: inline-flex; align-items: center; gap: 6px; font-family: "Archivo Narrow", sans-serif; font-weight: 800; font-size: 16px; color: #33302a; }
 .hw-name i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .hw-kind { font-family: "Archivo Narrow", sans-serif; font-weight: 700; font-size: 15px; }
 .hw-kind[data-k="r"] { color: #b82f26; } .hw-kind[data-k="g"] { color: #2f7a2b; } .hw-kind[data-k="b"] { color: #2560a8; } .hw-kind[data-k="o"] { color: #6a5a3c; }
 
-.hw-tabs { display: grid; grid-template-columns: repeat(4, auto); gap: 4px; background: #ece5d3; border-radius: 12px; padding: 4px; margin: 8px 0 14px; }
+.hw-tabs { display: grid; grid-template-columns: repeat(4, auto); gap: 4px; background: #ece5d3; border-radius: 12px; padding: 3px; margin: 2px 0 10px; }
 .hw-tabs button { border: 0; background: none; border-radius: 9px; min-height: 44px; padding: 0 4px; font-size: 16px; white-space: nowrap; color: #3d4224; }
 .hw-tabs button[data-on="1"] { background: #fff; box-shadow: 0 1px 3px rgba(60,45,20,0.25); }
 
-.hw-planhead { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.hw-planhead { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 8px; }
 .hw-size { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; color: #5e594d; }
-.hw-size button { width: 44px; height: 44px; padding: 0; border-radius: 10px; border: 1.5px solid #5B6236; background: #fff; font-size: 17px; color: #3d4224; }
+.hw-size button { width: 44px; height: 38px; padding: 0; border-radius: 10px; border: 1.5px solid #5B6236; background: #fff; font-size: 17px; color: #3d4224; }
 .hw-size button[data-on="1"] { background: #5B6236; color: #fff; }
-.hw-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 10px; }
-.hw-card { display: flex; flex-direction: column; border: 1.5px solid #ddd3bd; background: #fff; border-radius: 12px; padding: 10px 14px 14px; }
+.hw-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr)); gap: 8px; }
+.hw-card { display: flex; flex-direction: column; border: 1.5px solid #ddd3bd; background: #fff; border-radius: 12px; padding: 8px 10px 9px 12px; }
 .hw-card[data-done="1"] { background: #eef3df; border-color: #b9c495; }
-.hw-card-top { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
-.hw-plain { border: 0; background: none; padding: 4px 0; }
-.hw-pick { font-family: "Archivo Narrow", sans-serif; font-weight: 700; font-size: 15px; color: #A0522D; }
-.hw-card h4 { margin: 0 0 2px; font-family: "Archivo", sans-serif; font-weight: 800; font-size: 20px; line-height: 1.2; color: #3d4224; }
-.hw-card p { margin: 0 0 4px; font-size: 15px; line-height: 1.35; color: #5e594d; }
-.hw-btns { display: flex; gap: 8px; margin-top: auto; padding-top: 8px; }
-.hw-did, .hw-swap { min-height: 46px; border-radius: 10px; font-size: 16px; }
-.hw-did { flex: 1; border: 1.5px solid #5B6236; background: #5B6236; color: #fff; }
+.hw-card-top { display: flex; align-items: center; gap: 6px; }
+.hw-what { flex: 1; min-width: 0; }
+.hw-plain { display: block; border: 0; background: none; padding: 0; }
+.hw-card .hw-pick { font-family: "Archivo Narrow", sans-serif; font-weight: 700; font-size: 15px; color: #A0522D; }
+.hw-card h4 { margin: 0 0 2px; font-family: "Archivo", sans-serif; font-weight: 800; font-size: 17px; line-height: 1.2; color: #3d4224; }
+.hw-card p { margin: 4px 0 0; font-size: 14px; line-height: 1.35; color: #5e594d; }
+.hw-did, .hw-swap { flex: none; min-height: 44px; padding: 0 13px; border-radius: 10px; font-size: 15px; }
+.hw-did { border: 1.5px solid #5B6236; background: #5B6236; color: #fff; }
 .hw-card[data-done="1"] .hw-did { background: transparent; color: #3d4224; }
-.hw-swap { flex: none; width: 88px; border: 1.5px solid #a39a80; background: transparent; color: #4a4538; }
+.hw-swap { border: 1.5px solid #a39a80; background: transparent; color: #4a4538; }
 .hw-more { margin: 14px 0 0; font-size: 15px; line-height: 1.4; color: #4a4538; }
 .hw-more b { color: #2560a8; }
 .hw-hold, .hw-flag { background: #fdeadb; color: #8a3a0a; border-radius: 10px; padding: 10px 12px; font-size: 15px; line-height: 1.4; }
@@ -40,7 +40,7 @@
 .hw-chips .hw-name { gap: 5px; font-size: 15px; } .hw-chips .hw-name i { width: 8px; height: 8px; }
 .hw-chips button > span:last-child { font-family: "Source Sans 3", sans-serif; font-weight: 400; font-size: 13px; color: #5e594d; }
 .hw-chips button[data-on="1"] { border-color: #5B6236; background: #eef3df; }
-.hw-one { margin-top: 16px; }
+.hw-one { margin-top: 12px; }
 .hw-one h3, .hw-month h3 { margin: 0; font-family: "Archivo", sans-serif; font-weight: 800; font-size: 20px; color: #3d4224; }
 .hw-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px dashed #ddd3bd; padding: 9px 0; }
 .hw-row > div:first-child { min-width: 0; }
@@ -60,7 +60,7 @@
 .hw-types button[data-k="b"] { border-color: var(--b); color: var(--b); } .hw-types button[data-k="o"] { border-color: var(--o); color: var(--o); }
 .hw-types button[data-on="1"] { color: #fff; }
 .hw-trow { width: 100%; min-height: 54px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 0; border-top: 1px dashed #ddd3bd; background: none; padding: 8px 0; text-align: left; }
-.hw-types + .hw-trow { border-top: 0; }
+.hw-trows > :first-child { border-top: 0; }
 .hw-sub { display: block; font-family: "Source Sans 3", sans-serif; font-weight: 400; font-size: 15px; line-height: 1.35; color: #5e594d; }
 .hw-sub[data-hold="1"] { color: #8a3a0a; }
 .hw-dots { display: flex; gap: 4px; flex: none; }
@@ -68,7 +68,7 @@
 .hw-dots i[data-k="r"] { border-color: var(--r); } .hw-dots i[data-k="g"] { border-color: var(--g); } .hw-dots i[data-k="b"] { border-color: var(--b); } .hw-dots i[data-k="o"] { border-color: var(--o); }
 
 .hw-month { border-top: 1px dashed #ddd3bd; padding: 14px 0; }
-.hw-tabs + .hw-month { border-top: 0; padding-top: 0; }
+.hw-months > :first-child { border-top: 0; padding-top: 0; }
 .hw-month p { margin: 2px 0 0; font-size: 15px; color: #5e594d; }
 .hw-opts { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
 .hw-opts button, .hw-status button { min-height: 44px; padding: 0 13px; border-radius: 10px; border: 1.5px solid #a39a80; background: #fff; font-size: 16px; color: #33302a; }
@@ -122,3 +122,13 @@
 @media (max-width: 400px) { .hw-goal .hw-pips { gap: 4px; } .hw-goal .hw-pips button { width: 34px; height: 34px; } }
 .hw-notepick { width: 100%; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 2px; border: 0; border-top: 1px dashed #ddd3bd; background: none; text-align: left; font-size: 16px; color: #33302a; }
 .hw-notepick b { flex: none; min-width: 44px; } .hw-notepick span { font-family: "Source Sans 3", sans-serif; font-weight: 400; overflow-wrap: anywhere; } .hw-notepick .pn-av { margin: 0; }
+/* wide screens: rows sit side by side, so no long gap between a name and its circles */
+@media (min-width: 760px) {
+  .hw-goals, .hw-trows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 36px; }
+  .hw-trows > :nth-child(-n+2), .hw-goals > :nth-child(-n+2) { border-top: 0; }
+  .hw-months { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 36px; align-items: start; }
+  .hw-months > :nth-child(-n+2) { border-top: 0; padding-top: 4px; }
+  .hw-chips button { flex: 0 1 auto; padding: 0 11px; }
+  .hw-add { width: auto; padding: 0 22px; }
+  .hw-days button { flex: 0 1 64px; }
+}

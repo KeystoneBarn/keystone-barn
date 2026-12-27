@@ -1,5 +1,7 @@
 /*
-  "The horses' week" on the Barn Board, under Today at the barn.
+  "The horses' week", on its own tab (#week). It was on the Barn Board until
+  2026-12-26, where it pushed the notes off the screen. Keep it short: small
+  type, one row per thing, and side by side wherever the screen is wide enough.
 
   Four views in one box so it never fills the screen:
     Today     the next few things worth doing, each with a reason; finish one and the
@@ -210,7 +212,7 @@ function Plan({ data, act, open, addNote, addExtra }) {
   return (
     <>
       <div className="hw-planhead">
-        <b>Ideal week: {done} done today</b>
+        <b>{done} done today</b>
         <span className="hw-size">Show
           {[2, 3, 4].map((n) => <button key={n} data-on={st.n === n ? "1" : "0"} aria-pressed={st.n === n} aria-label={`Show ${n} at a time`} onClick={() => keep({ n })}>{n}</button>)}
         </span>
@@ -218,25 +220,28 @@ function Plan({ data, act, open, addNote, addExtra }) {
       <div className="hw-cards">
         {data.picks.map((p) => (
           <div key={"p" + p.id} className="hw-card" data-done={p.done_day ? "1" : "0"}>
-            <div className="hw-card-top">{p.horse ? <Name name={p.horse} /> : <span />}<span className="hw-pick">Meghann's pick</span></div>
-            <h4>{p.text}</h4>
+            <div className="hw-card-top">
+              <div className="hw-what">{p.horse && <Name name={p.horse} />}<h4>{p.text}</h4></div>
+              <button className="hw-did" onClick={() => act("pick", { id: p.id, on: !p.done_day })}>{p.done_day ? `✓ ${p.done_by || "Done"}. Undo` : "Did it"}</button>
+            </div>
+            <p className="hw-pick">Meghann's pick</p>
             {p.horse && horse(p.horse).status !== "ok" && <p>{statusNote(horse(p.horse))}</p>}
-            <div className="hw-btns"><button className="hw-did" onClick={() => act("pick", { id: p.id, on: !p.done_day })}>{p.done_day ? `✓ ${p.done_by || "Done"}. Tap to undo` : "Did it"}</button></div>
           </div>
         ))}
         {cards.map(({ h, g }, i) => {
           const work = g.kind === "r" || g.kind === "g", extra = work ? todo(h.name) : [];
           return (
             <div key={h.name} className="hw-card" data-done="0">
-              <div className="hw-card-top"><button className="hw-plain" onClick={() => open(h.name)}><Name name={h.name} /></button><span className="hw-kind" data-k={g.kind}>{KIND_ONE[g.kind]}</span></div>
-              <h4>{g.label}</h4>
-              <p>{why(h, g)}{h.note ? ` ${h.note}` : ""}</p>
-              {h.status === "ok" && extra.length > 0 && <p>Could add: {extra.join(", ")}.</p>}
-              {work && bodyLeft(h).length > 0 && <p><span className="hw-bodyleft">Body work left:</span> {bodyLeft(h).join(", ")}.</p>}
-              <div className="hw-btns">
-                <button className="hw-did" onClick={() => act("tick", { id: g.id, on: true }, g.kind === "r" && h.name)}>Did it</button>
-                <button className="hw-swap" onClick={() => keep(swap(data, st.n, plan, i, fresh ? st.skipped : []))}>Swap</button>
+              <div className="hw-card-top">
+                <div className="hw-what"><button className="hw-plain" onClick={() => open(h.name)}><Name name={h.name} /></button><h4 className="hw-kind" data-k={g.kind}>{g.label}</h4></div>
+                <button className="hw-swap" aria-label={`Swap ${h.name}: ${g.label}`} onClick={() => keep(swap(data, st.n, plan, i, fresh ? st.skipped : []))}>Swap</button>
+                <button className="hw-did" aria-label={`Did it, ${h.name}: ${g.label}`} onClick={() => act("tick", { id: g.id, on: true }, g.kind === "r" && h.name)}>Did it</button>
               </div>
+              <p>
+                {why(h, g)}{h.note ? ` ${h.note}` : ""}
+                {h.status === "ok" && extra.length > 0 && <> Could add: {extra.join(", ")}.</>}
+                {work && bodyLeft(h).length > 0 && <> <span className="hw-bodyleft">Body work left:</span> {bodyLeft(h).join(", ")}.</>}
+              </p>
               {!work && <button className="td-link hw-instead" onClick={() => addExtra({ horse: h.name, day: data.date })}>Did a bath or something else instead</button>}
             </div>
           );
@@ -311,7 +316,7 @@ function ByHorse({ data, h, pick, act, addExtra, addNote }) {
             {days.map((d) => <button key={d} data-on={d === on ? "1" : "0"} aria-pressed={d === on} onClick={() => setDay(d)}>{dow(d, data.date)}</button>)}
           </div>
         )}
-        {h.goals.filter((g) => h.status !== "rest" || g.kind === "b" || g.kind === "o").map((g) => (
+        <div className="hw-goals">{h.goals.filter((g) => h.status !== "rest" || g.kind === "b" || g.kind === "o").map((g) => (
           <div key={g.id} className="hw-row hw-goal">
             <div><b className="hw-kind" data-k={g.kind}>{split(g.label)[0]}</b><GoalLine g={g} h={h} today={data.date} addNote={addNote} /></div>
             <div className="hw-pips">
@@ -322,7 +327,7 @@ function ByHorse({ data, h, pick, act, addExtra, addNote }) {
               })}
             </div>
           </div>
-        ))}
+        ))}</div>
         {h.extras.length > 0 && (
           <div className="hw-extras">
             <b>Extras this week</b>
@@ -381,12 +386,12 @@ function ByType({ data, kind, setKind, open }) {
   return (
     <>
       <div className="hw-types">{KINDS.map(([k, l]) => <button key={k} data-k={k} data-on={kind === k ? "1" : "0"} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>)}</div>
-      {rows.map(({ h, goals, text, hold }) => (
+      <div className="hw-trows">{rows.map(({ h, goals, text, hold }) => (
         <button key={h.name} className="hw-trow" onClick={() => open(h.name)}>
           <span><Name name={h.name} /><span className="hw-sub" data-hold={hold ? "1" : "0"}>{text}</span></span>
           {!hold && <span className="hw-dots" aria-hidden="true">{goals.flatMap((g) => Array.from({ length: g.target }, (_, i) => i < g.done.length)).sort((x, y) => y - x).map((on, i) => <i key={i} data-k={kind} data-on={on ? "1" : "0"} />)}</span>}
         </button>
-      ))}
+      ))}</div>
     </>
   );
 }
@@ -394,7 +399,7 @@ function ByType({ data, kind, setKind, open }) {
 /* ------------------------------------------------------------------ month */
 function Month({ data, act }) {
   if (!data.month.length) return <p className="td-empty">No focus areas yet.</p>;
-  return data.month.map((m) => (
+  return <div className="hw-months">{data.month.map((m) => (
     <div key={m.id} className="hw-month">
       <div className="td-head"><h3>{m.horse ? `${m.horse}: ${m.title.toLowerCase()}` : m.title}</h3>{!m.horse && <span className="td-count">{m.horses.filter((h) => h.done).length} of {m.horses.length}</span>}</div>
       {m.note && <p>{m.note}</p>}
@@ -404,7 +409,7 @@ function Month({ data, act }) {
           : m.horses.map((h) => <button key={h.name} data-on={h.done ? "1" : "0"} aria-pressed={h.done} title={h.who || undefined} onClick={() => act("month", { id: m.id, horse: h.name, on: !h.done })}>{h.done ? "✓ " : ""}{h.name}</button>)}
       </div>
     </div>
-  ));
+  ))}</div>;
 }
 
 /* ------------------------------------------------------------------ editor (PIN) */

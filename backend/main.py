@@ -28,6 +28,7 @@ import horses_live
 import protocols_live
 import tack_live
 import equipment_live
+import pets_live
 import training_log
 import contacts_live
 import care_live
@@ -71,7 +72,7 @@ def _start_clickup_feed():
                 horses_live.start, care_live.start, vet_live.start, appointments_live.start,
                 tack_live.start, protocols_live.start, contacts_live.start,
                 experiments_live.start, medical_live.start, history_live.start,
-                equipment_live.start, training_log.start]
+                equipment_live.start, training_log.start, pets_live.start]
 
     def run():
         for i, start in enumerate(starters):
@@ -450,6 +451,12 @@ def get_history_photo(name: str):
 def get_equipment():
     """Staff guides for the machines, from "# Staff Guide" in 🚜 Tack & Equipment."""
     return equipment_live.equipment_payload()
+
+
+@app.get("/api/pets")
+def get_pets():
+    """Dog and cat med charts, from "# Med Chart" in their ClickUp records."""
+    return pets_live.pets_payload()
 
 
 @app.get("/api/tack")

@@ -1,0 +1,18 @@
+/* Other Animals tab: dog and cat med charts, read on a phone at feeding time. */
+.pet-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px 24px; align-items: start; }
+.pet-chart h2 { margin: 12px 0 8px; font-family: "Playfair Display", Georgia, serif; font-weight: 800; font-size: 28px; color: #2d2a26; }
+.pet-note { margin: 6px 0; font-size: 16px; line-height: 1.45; color: var(--ink-2); }
+.pet-time { margin-bottom: 12px; background: #fff; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+.pet-time h3 { margin: 0; padding: 8px 14px; background: #5b6236; color: #fff; font-family: "Archivo Narrow", sans-serif; font-weight: 700; font-size: 19px; }
+.pet-time > .pet-note { margin: 0; padding: 8px 14px; border-top: 1px solid var(--rule-2); }
+.pet-row { display: grid; grid-template-columns: 78px 1fr; gap: 8px; padding: 8px 14px; font-size: 18px; line-height: 1.4; }
+.pet-row + .pet-row { border-top: 1px solid var(--rule-2); }
+.pet-row ul { margin: 0; padding: 0; list-style: none; color: #2d2a26; }
+.pet-row li { display: flex; align-items: center; gap: 10px; }
+.pet-row li + li { margin-top: 3px; }
+.pet-row img { flex: none; width: 54px; height: 34px; object-fit: contain; }
+.pet-row[data-c="0"] > b { color: #2f6f9f; }
+.pet-row[data-c="1"] > b { color: #b0472e; }
+.pet-row[data-c="2"] > b { color: #3f7d4a; }
+.pet-row[data-c="3"] > b { color: #7a5296; }
+.pet-row[data-c="all"] { background: #ebe4d4; }
