@@ -15,13 +15,14 @@
 
   What: Meghann's 40 / 20 / 0 rule (TIERS) on tonight's feels-like low: the
   wind chill (Wren's posted Wind Chill, else the NWS formula from the wind),
-  then WET_PENALTY colder when rain or snow is likely. The horse's own blanket
+  then WET_PENALTY colder when real rain or snow is forecast (by amount; the
+  chance alone doesn't count, Dec 28 2026). The horse's own blanket
   for that tier is found by name (Atlantic / Silver) in Tack & Equipment.
 */
 
 export const WET_PENALTY = 5;          // °F colder when it's wet
-export const WET_CHANCE = 50;          // % chance of precipitation that counts as wet
-export const WET_INCHES = 0.1;         // or this much forecast
+export const WET_INCHES = 0.1;         // this much forecast counts as wet; a high % chance alone doesn't
+export const RAIN_INCHES = 0.25;       // "really raining", for steps that say so (Avelin)
 
 // Rough ranges by fill (g) for blankets without the maker's numbers.
 const FILL_RANGES = [
@@ -48,7 +49,14 @@ export function weightLabel(b) {
 
 export function isWet(weather) {
   if (!weather) return false;
-  return (weather.precip_pct ?? 0) >= WET_CHANCE || (weather.precip_in ?? 0) >= WET_INCHES;
+  return (weather.precip_in ?? 0) >= WET_INCHES;
+}
+
+// Really raining, not snowing: enough of it, not posted as snow, and a day
+// that gets above freezing.
+export function isPouring(weather) {
+  if (!weather || weather.precip_snow) return false;
+  return (weather.precip_in ?? 0) >= RAIN_INCHES && (weather.high ?? weather.low ?? 0) > 32;
 }
 
 // NWS wind chill: defined for 50°F and below with wind over 3 mph.
@@ -105,6 +113,18 @@ const MAIN = /\b(?:use|wear|consider)\b/i;
 const ACTION = /\b(?:use|wear|consider|add|layer)/i;
 const WATCH = /keep an eye|\bcheck\b/i;
 const MAYBE = /\b(?:consider|can|may)\b/i;
+// Conditions a step can carry besides its temperature:
+const IF_WET = /\bwhen wet and below\b/i;            // "When wet and below 25°F, wear ..."
+const IF_POURING = /\breally raining\b/i;            // "Check on her if it's really raining and below 40°F"
+const CHILL_ONLY = /\bwind chill alone\b/i;          // "... if the wind chill alone is below -15°F"
+const WET_NECK = /\bwhen wet, add its neck\b/i;      // whole guideline: neck only in real rain or snow
+
+// Does this step apply in this weather? (t = feels-like)
+function applies(s, t, weather) {
+  if (s.ifWet && !isWet(weather)) return false;
+  if (s.ifPouring && !isPouring(weather)) return false;
+  return (s.chillOnly ? windChill(weather) : t) < s.below;
+}
 
 // A blanket named in a step, matched to the horse's own by name.
 const NAMED = [
@@ -123,7 +143,8 @@ export function stepsOf(guideline) {
     if (!m) continue;
     const text = raw.trim().replace(/;$/, ".").replace(/^./, (c) => c.toUpperCase());
     const kind = WATCH.test(text) ? "check" : ACTION.test(text) ? "blanket" : null;
-    if (kind) out.push({ below: Number(m[1]), text, kind, main: kind === "blanket" && MAIN.test(text), maybe: MAYBE.test(text) });
+    if (kind) out.push({ below: Number(m[1]), text, kind, main: kind === "blanket" && MAIN.test(text), maybe: MAYBE.test(text),
+      ifWet: IF_WET.test(text), ifPouring: IF_POURING.test(text), chillOnly: CHILL_ONLY.test(text) });
   }
   return out;
 }
@@ -148,13 +169,17 @@ const inches = (s) => {
 
 const shortName = (b) => b.name.replace(/^.*\|\s*/, "").replace(/^Bucas\s+/i, "").replace(/\s*with neck piece/i, "").replace(/\s*\(.*\)\s*$/, "");
 
-function ownPick(horse, h, own, t) {
+function ownPick(horse, h, own, t, weather) {
   const steps = stepsOf(h.profile["Blanketing guideline"]).filter((s) => s.kind === "blanket");
-  const warmest = Math.max(...steps.map((s) => s.below));
-  const on = t == null ? null : steps.filter((s) => t < s.below);
+  // Wet-only steps don't count toward the "no blanket" cutoff on a dry night.
+  const wet = isWet(weather);
+  const open = steps.filter((s) => wet || !s.ifWet);
+  const warmest = Math.max(...(open.length ? open : steps).map((s) => s.below));
+  const dry = !wet && steps.some((s) => s.ifWet);
+  const on = t == null ? null : steps.filter((s) => applies(s, t, weather));
   const g = h.profile["Blanketing guideline"];
   const said = /(\d+)[- ]inch/i.exec(g);
-  const row = { horse, size: inches(h.profile["Blanket Size"]) || own[0]?.size || (said ? `${said[1]}"` : null), warmest };
+  const row = { horse, size: inches(h.profile["Blanket Size"]) || own[0]?.size || (said ? `${said[1]}"` : null), warmest, dry };
   if (on == null) return { ...row, on: null };
   if (!on.length) return { ...row, on: false };
   const mains = on.filter((s) => s.main).sort((a, b) => a.below - b.below);
@@ -163,7 +188,8 @@ function ownPick(horse, h, own, t) {
   const named = NAMED.map((n) => [n, main.text.search(n[0])]).filter(([, i]) => i >= 0).sort((a, b) => a[1] - b[1]).map(([n]) => n)[0];
   const item = named ? own.find((b) => named[1].test(b.name)) || null : null;
   // "with neck." is a must; "with neck for wind, rain or snow" stays in the text.
-  const neck = /with (?:its )?neck\b(?!\s+(?:for|as))/i.test(main.text) || on.some((s) => /^below -?\d+\s*°?F,?\s*add its neck\.?$/i.test(s.text));
+  const neck = /with (?:its )?neck\b(?!\s+(?:for|as))/i.test(main.text) || on.some((s) => /^below -?\d+\s*°?F,?\s*add its neck\.?$/i.test(s.text))
+    || (wet && WET_NECK.test(g));
   return {
     ...row, on: true, item, maybe: main.maybe,
     label: item ? shortName(item) + (neck ? " + neck" : "")
@@ -199,12 +225,13 @@ export function lineup(horses, blankets, weather) {
   for (const [horse, h] of Object.entries(horses || {}).sort(([a], [b]) => a.localeCompare(b))) {
     const plan = winterPlan(h?.profile);
     const own = blanketsFor(horse, blankets);
-    if (plan === "own") blanket.push(ownPick(horse, h, own, t));
+    if (plan === "own") blanket.push(ownPick(horse, h, own, t, weather));
     else if (plan === "blanket") blanket.push(tierPick(horse, h, own, t));
     else if (plan === "manual") manual.push(horse);
     else if (plan === "watch") {
       const s = stepsOf(h.profile["Blanketing guideline"]).filter((x) => x.kind === "check");
-      if (t == null || s.some((x) => t < x.below)) check.push({ horse, why: "watch", text: s[0].text });
+      const hit = t == null ? s[0] : s.find((x) => applies(x, t, weather));
+      if (hit) check.push({ horse, why: "watch", text: hit.text });
     } else if (plan !== "natural") check.push({ horse, why: plan, legacy: true });
   }
   // Old-style clipped/delicate Fjords: only when someone's blanketed tonight.
@@ -221,11 +248,11 @@ export const GUIDELINES = [
   },
   {
     title: "Wind and wet count as colder",
-    body: `On a windy night the site goes by the wind chill. Rain or snow likely? It counts ${WET_PENALTY}°F colder on top. Only waterproof turnouts go out in the wet.`,
+    body: `On a windy night the site goes by the wind chill. Real rain or snow in the forecast (${WET_INCHES} inch or more) counts ${WET_PENALTY}°F colder on top; a high chance of a trace doesn't. Only waterproof turnouts go out in the wet.`,
   },
   {
-    title: "Check the clipped and delicate Fjords",
-    body: "Whenever anyone is blanketed, look in on the clipped Fjords and the ones Meghann keeps an eye on in the cold: shivering, tucked up, not eating, or GI upset means tell Meghann.",
+    title: "Look in on anyone on the check list",
+    body: "The lineup names the Fjords to check on, only on nights cold or wet enough for them. Shivering, tucked up, not eating, or GI upset means tell Meghann.",
   },
   {
     title: "Everyone else grows a coat",

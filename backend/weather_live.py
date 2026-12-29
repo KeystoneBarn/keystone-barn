@@ -85,6 +85,8 @@ def parse_task(task, year):
         pct = PERCENT.search(text)
         if pct:
             extra["precip_pct"] = float(pct.group(1))
+        if "snow" in text.lower():
+            extra["precip_snow"] = True
     return day, key, value, extra
 
 

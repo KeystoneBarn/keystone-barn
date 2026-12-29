@@ -75,7 +75,7 @@ function tonightText(weather) {
   if (!weather || weather.low == null) return null;
   const bits = [`Low ${Math.round(weather.low)}°F`];
   if (weather.high != null) bits.push(`high ${Math.round(weather.high)}°F`);
-  if (weather.precip_pct != null) bits.push(`${Math.round(weather.precip_pct)}% rain/snow`);
+  if (weather.precip_pct != null) bits.push(`${Math.round(weather.precip_pct)}% rain/snow${weather.precip_in != null ? ` (${weather.precip_in} in)` : ""}`);
   if (weather.wind_mph != null) bits.push(`wind ${Math.round(weather.wind_mph)} mph${weather.gust_mph != null ? `, gusts ${Math.round(weather.gust_mph)}` : ""}`);
   return bits.join(" · ");
 }
@@ -190,7 +190,7 @@ export default function Blankets() {
                 ) : r.on == null ? (
                   <span className="bl-warn">Check manually: tonight's weather isn't posted</span>
                 ) : (
-                  <span className="bl-none">No blanket tonight: {r.warmest}°F or warmer</span>
+                  <span className="bl-none">No blanket tonight: {r.dry ? "dry and " : ""}{r.warmest}°F or warmer</span>
                 )}
               </span>
             </li>
