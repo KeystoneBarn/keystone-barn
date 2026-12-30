@@ -341,7 +341,11 @@ def visit_horses(task, sections):
         intro = [l.strip() for l in sections[0][1] if l.strip()] if sections else []
         found = _horses_in(re.split(r"[.]\s", intro[0] + " ", maxsplit=1)[0]) if intro else []
         for l in intro[1:]:
-            found += _horses_in(MD_NOISE.sub("", l).split(" ", 1)[0])
+            l = MD_NOISE.sub("", l).strip()
+            names = _horses_in(l)
+            words = [w for w in re.split(r"[^A-Za-z]+", l.lower()) if w and w != "and"]
+            # "Tammy, Mickey, Qu" is a list of who was seen; otherwise the line is about its first horse
+            found += names if names and set(words) <= set(names) else _horses_in(l.split(" ", 1)[0])
     return list(dict.fromkeys(found))
 
 
