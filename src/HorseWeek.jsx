@@ -208,7 +208,7 @@ function PlannedDay({ horse, what, u, data, did, change, onClose }) {
 }
 
 /* ------------------------------------------------------------------ plan */
-function Plan({ data, act, log, open, addExtra, plan: change }) {
+function Plan({ data, act, log, open, addExtra, plan: move }) {
   const [st, setSt] = useState(() => { const s = read(PLAN_KEY, {}); return { n: s.n || 3, day: s.day, plan: s.plan || [], skipped: s.skipped || [] }; });
   const fresh = st.day === data.date;
   const plan = useMemo(() => buildPlan(data, st.n, fresh ? st.plan : [], fresh ? st.skipped : []), [data, st, fresh]);
@@ -249,7 +249,7 @@ function Plan({ data, act, log, open, addExtra, plan: change }) {
           <div key={"u" + p.u.id} className="hw-card" data-done="0">
             <div className="hw-card-top">
               <div className="hw-what"><button className="hw-plain" onClick={() => open(p.horse)}><Name name={p.horse} /></button><h4 className="hw-kind" data-k={p.kind}>{p.what}</h4></div>
-              <button className="hw-swap" aria-label={`Move or skip ${p.horse}: ${p.what}`} onClick={() => change(p)}>Move</button>
+              <button className="hw-swap" aria-label={`Move or skip ${p.horse}: ${p.what}`} onClick={() => move(p)}>Move</button>
               <button className="hw-did" aria-label={`Did it, ${p.horse}: ${p.what}`} onClick={() => log(fromPlan(p, data.date))}>Did it</button>
             </div>
             <p>Planned today{p.u.rider ? ` with ${p.u.rider}` : ""}.{horse(p.horse).note ? ` ${horse(p.horse).note}` : ""}</p>
