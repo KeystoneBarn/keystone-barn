@@ -201,4 +201,7 @@ assert not E.take_off("f1", PIN)["undo"] and "f1" not in shown() and "f1" not in
 E.take_off("t1", PIN)
 assert "t1" not in shown() and "t1" in ClickUp.tasks, "a record only comes off the tab"
 refused(404, lambda: E.take_off("../x", PIN))
+# staff never see ClickUp addresses or the site's own markers
+assert H._plain("Source: Barn Board: Sun 9/13 (https://app.clickup.com/t/86e3112n5). (board line 19f1e03b35)") == "Source: Barn Board: Sun 9/13."
+assert H._plain("Great ride (hard)\n\nNot checked yet. (site tick tick:31)") == "Great ride (hard)\n\nNot checked yet."
 print("history notes: all good")

@@ -441,6 +441,11 @@ def _loop():
                 log.info("training log: %s", did)
         except Exception as exc:
             log.warning("training log not updated, will retry: %s", exc)
+        try:
+            import barn_notes
+            barn_notes.send_files()
+        except Exception as exc:
+            log.warning("observation photos not sent, will retry: %s", exc)
         time.sleep(EVERY_SECONDS)
 
 

@@ -18,13 +18,15 @@ import logoIcon from "./img/keystone-barn-logo-icon.png";
 import { People, Person } from "./Person";
 import { WhoPicker } from "./TodayBox";
 import { AttachBar, FileList } from "./Attach";
+import { DayPick } from "./Observation";
+import "./horseWeek.css";
 import "./history.css";
 
 const API = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.DEV)
   ? "http://localhost:8000"
   : "";
 
-const SOURCE_LABEL = { feed: "Group text", health: "Health Log", training: "Training Log", visit: "Visit", note: "Notes box" };
+const SOURCE_LABEL = { feed: "Group text", health: "Health Log", training: "Training Log", visit: "Visit", note: "Barn site" };
 const DAY_MS = 86400000;
 
 const dayKey = (ms) => {
@@ -185,6 +187,7 @@ function Post({ p, q, onPhoto }) {
       )}
       {p.visit && <a className="hi-visit" href={`#visits/${p.visit}`}>Open visit ›</a>}
       {p.check && <p className="hi-check">Not sure which horse. Meghann will check.</p>}
+      {p.source === "note" && p.tags.length > 0 && <footer className="hi-foot">{p.tags.map((t) => <TagChip key={t} t={t} onClick={() => ctx.showTag(t)} />)}</footer>}
       {p.source === "note" ? <NoteFoot p={p} /> : <footer className="hi-foot">
         {p.tags.map((t) => <TagChip key={t} t={t} onClick={() => ctx.showTag(t)} />)}
         <button className="hi-tag hi-tag-add" onClick={() => setPicking(!picking)} aria-label="Add or remove tags">+ tag</button>
@@ -200,7 +203,7 @@ function Post({ p, q, onPhoto }) {
 /* ------------------------------------------------------------ notes box
    Paste a bunch of notes at once. They show here right away as one post; the
    barn-feed-filer task sorts them by horse later (backend/barn_notes.py). */
-const NAME_KEY = "bb-author", DRAFT_KEY = "kb-notes-draft", FILES_KEY = "kb-notes-files";
+const NAME_KEY = "bb-author", DRAFT_KEY = "kb-notes-draft", FILES_KEY = "kb-notes-files", ABOUT_KEY = "kb-notes-about";
 const stored = (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
 const store = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* private mode */ } };
 
@@ -213,6 +216,9 @@ function NotesBox({ onPosted }) {
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState(() => !!stored(DRAFT_KEY) || draftFiles().length > 0);
   const [who, setWho] = useState(() => stored(NAME_KEY));
+  // The day and horses are optional, and part of the unfinished note like its words.
+  const [about, setAbout] = useState(() => { try { return { day: "", horses: [], ...JSON.parse(stored(ABOUT_KEY)) }; } catch { return { day: "", horses: [] }; } });
+  const tell = (x) => { const a = { ...about, ...x }; setAbout(a); store(ABOUT_KEY, a.day || a.horses.length ? JSON.stringify(a) : ""); };
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -221,9 +227,10 @@ function NotesBox({ onPosted }) {
   const send = async (name) => {
     setBusy(true); setMsg("");
     try {
-      const r = await fetch(API + "/api/history/notes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, author: name, files: files.map((f) => f.id) }) });
+      const r = await fetch(API + "/api/history/notes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, author: name, files: files.map((f) => f.id), day: about.day || null, horses: about.horses }) });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail);
-      change(""); setFiles([]); setOpen(false); setMsg("Posted. It gets sorted by horse in the next couple of hours.");
+      change(""); setFiles([]); setOpen(false); tell({ day: "", horses: [] });
+      setMsg(`Posted${about.day && about.day !== dayKey(Date.now()) ? ` under ${new Date(about.day + "T12:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}` : ""}. It gets sorted by horse in the next couple of hours.`);
       onPosted();
     } catch (e) { setMsg((e instanceof TypeError ? "" : e.message) || "Didn't post. Your note is still here, so try again."); }
     setBusy(false);
@@ -241,6 +248,13 @@ function NotesBox({ onPosted }) {
       <textarea id="hi-notes-text" rows={6} maxLength={8000} value={text} onChange={(e) => change(e.target.value)}
         placeholder="Mickey's right hind was turning in more today. Clara rode Hugo and he looked soft." />
       <AttachBar files={files} onChange={setFiles} onBusy={setAdding} />
+      <div className="hi-about"><b>Day it happened, if it's all one day</b><DayPick optional day={about.day} onPick={(day) => tell({ day })} /></div>
+      <div className="hi-about"><b>Horses it's about, if you like</b>
+        <div className="ob-days">{Object.keys(HORSE_COLOR).sort().map((h) => {
+          const on = about.horses.includes(h);
+          return <button key={h} type="button" className="ob-chip" data-on={on ? "1" : "0"} aria-pressed={on} onClick={() => tell({ horses: on ? about.horses.filter((x) => x !== h) : [...about.horses, h] })}><i style={{ background: color(h) }} />{h}</button>;
+        })}</div>
+      </div>
       {asking
         ? <WhoPicker title="Who are these from?" onPick={(n) => { store(NAME_KEY, n); setWho(n); setAsking(false); if (!who) send(n); }} onCancel={() => setAsking(false)} />
         : (
@@ -259,13 +273,13 @@ function NotesBox({ onPosted }) {
 function NoteFoot({ p }) {
   const ctx = useContext(TagCtx);
   const [err, setErr] = useState("");
-  if (p.sorted) return <p className="hi-note-foot">Sorted by horse. The separate posts take its place shortly.</p>;
+  if (p.sorted) return <p className="hi-note-foot">{p.observation ? "Sorted. The finished post takes its place shortly." : "Sorted by horse. The separate posts take its place shortly."}</p>;
   const down = async () => {
     if (!window.confirm("Take this post down? It won't be sorted or saved to the horses' records.")) return;
     const r = await fetch(API + `/api/history/notes/${p.note_id}`, { method: "DELETE" }).catch(() => null);
     if (r && (r.ok || r.status === 404)) ctx.reload(); else setErr(" Didn't work. Try again.");
   };
-  return <p className="hi-note-foot">Not sorted by horse yet. <button className="hi-link" onClick={down}>Take down</button>{err}</p>;
+  return <p className="hi-note-foot">{p.observation ? "The Health Log copy waits for Meghann's OK. " : "Not sorted by horse yet. "}<button className="hi-link" onClick={down}>Take down</button>{err}</p>;
 }
 
 /* ------------------------------------------------------------ edit and delete

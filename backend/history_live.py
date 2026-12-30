@@ -96,6 +96,8 @@ META_COUNTS = re.compile(r"^\s*(\d+ photos?|\d+ videos?|reactions:)", re.I)
 VIDEOS = re.compile(r"(\d+) videos?", re.I)
 REACTIONS = re.compile(r"reactions:\s*(.+)$", re.I)
 MD_NOISE = re.compile(r"[*_`#>]+")
+# Bookkeeping staff don't need: ClickUp addresses (nobody is sent there) and the site's own markers.
+MARKS = re.compile(r"\s*\(\s*https?://app\.clickup\.com/[^\s)]*\s*\)|\s*\((?:board line|site tick) [^)\n]*\)|https?://app\.clickup\.com/[^\s)]*")
 # A dated update the filer appends to an existing Health Log entry, e.g.
 # "**Dec 18 follow-up (Dr. Erin, text):** ...". History shows each one on its own day.
 FOLLOW_UP = re.compile(
@@ -157,7 +159,7 @@ def parse_post(description):
 
 
 def _plain(text, limit=1200):
-    text = MD_NOISE.sub("", barn_notes.SOURCE.sub("", text or ""))
+    text = MD_NOISE.sub("", MARKS.sub("", barn_notes.SOURCE.sub("", text or "")))
     text = re.sub(r"\n{3,}", "\n\n", text).strip()
     return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + " …"
 

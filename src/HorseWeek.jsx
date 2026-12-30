@@ -25,6 +25,7 @@ import { bodyLeft, buildPlan, doneToday, left, swap, tally, why } from "./horseP
 import { Person } from "./Person";
 import { FileList } from "./Attach";
 import LogSession, { guessKind } from "./LogSession";
+import Observation from "./Observation";
 import "./horseWeek.css";
 
 const API = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.DEV)
@@ -63,6 +64,8 @@ export default function HorseWeek() {
   const [adding, setAdding] = useState(null);
   const [noting, setNoting] = useState(null);
   const [editing, setEditing] = useState(false);
+  const [seeing, setSeeing] = useState(null);      // horse an observation is being written for
+  const [said, setSaid] = useState("");
 
   const load = useCallback(() => {
     fetch(API + "/api/horse-week")
@@ -97,6 +100,7 @@ export default function HorseWeek() {
   };
   // s: {horse, what, kind, day?, goal?} for something new; with tick or extra (its id) and edit, one already there.
   const log = (s) => (s.edit || getName() ? setLogging(s) : setAsking({ log: s }));
+  const observe = (horse) => { setSaid(""); if (getName()) setSeeing(horse); else setAsking({ see: horse }); };
   const saveLog = (body) => {
     const s = logging;
     setLogging(null);
@@ -126,19 +130,20 @@ export default function HorseWeek() {
         ))}
       </div>
       {tab === "plan" && <Plan data={data} act={act} log={log} open={open} addExtra={setAdding} />}
-      {tab === "horse" && <ByHorse data={data} h={sel} pick={setPicked} log={log} addExtra={setAdding} addNote={setNoting} />}
+      {tab === "horse" && <ByHorse data={data} h={sel} pick={setPicked} log={log} addExtra={setAdding} addNote={setNoting} observe={observe} said={said} />}
       {tab === "type" && <ByType data={data} kind={kind} setKind={setKind} open={open} />}
       {tab === "month" && <Month data={data} act={act} />}
       {data.autolog && (tab === "horse" || tab === "month") && <p className="hw-more">Ticks go into the Training Log by themselves after about 10 minutes, so there's time to undo.</p>}
       {!data.log_live && <p className="hw-quiet">Can't read the Training Log right now, so only rides ticked here are counted.</p>}
       {asking && (
         <WhoPopup onCancel={() => setAsking(null)}
-          onPick={(n) => { saveName(n); const a = asking; setAsking(null); if (a.log) setLogging(a.log); else send(a.path, { ...a.body, who: n }); }} />
+          onPick={(n) => { saveName(n); const a = asking; setAsking(null); if (a.log) setLogging(a.log); else if (a.see) setSeeing(a.see); else send(a.path, { ...a.body, who: n }); }} />
       )}
       {adding && createPortal(<AddExtra {...adding} onClose={() => setAdding(null)}
         onPick={(what, kind) => { const a = adding; setAdding(null); log({ horse: a.horse, what, kind }); }} />, document.body)}
       {logging && createPortal(<LogSession key={logging.tick || logging.extra || "new"} s={logging} days={daysSoFar(data)} today={data.date} me={getName()} riders={data.riders} choices={data.choices}
         onSave={saveLog} onRemove={removeLog} onClose={() => setLogging(null)} />, document.body)}
+      {seeing && createPortal(<Observation horse={seeing} me={getName()} onClose={() => setSeeing(null)} onSaved={(m) => { setSeeing(null); setSaid(m); }} />, document.body)}
       {noting && createPortal(<NotePick {...noting} pick={(s) => { setNoting(null); log(s); }} onClose={() => setNoting(null)} />, document.body)}
       {err && <p className="td-err">{err}</p>}
       {data.editing && <div className="td-foot"><span /><button className="td-link" onClick={() => setEditing(true)}>Edit horses and goals</button></div>}
@@ -266,7 +271,7 @@ function GoalLine({ g, h, today, addNote }) {
   );
 }
 
-function ByHorse({ data, h, pick, log, addExtra, addNote }) {
+function ByHorse({ data, h, pick, log, addExtra, addNote, observe, said }) {
   const [locked, setLocked] = useState("");
   const count = (x) => (x.status === "rest" ? "Resting" : tally(x).join(" of "));
   const learning = data.month.filter((m) => (m.horse ? m.horse === h.name && m.stage < 2 : m.horses.some((x) => x.name === h.name && !x.done))).map((m) => m.title);
@@ -309,7 +314,11 @@ function ByHorse({ data, h, pick, log, addExtra, addNote }) {
             ))}
           </div>
         )}
-        <button className="hw-add" onClick={() => addExtra({ horse: h.name })}>+ Add something extra</button>
+        <div className="hw-adds">
+          <button className="hw-add" onClick={() => addExtra({ horse: h.name })}>+ Something extra</button>
+          <button className="hw-add" onClick={() => observe(h.name)}>+ Observation</button>
+        </div>
+        {said && <p className="hw-said" role="status">{said}</p>}
         {h.body.length > 0 && <div className="hw-row"><div><b className="hw-kind" data-k="b">Other body work</b><span>{things(h.body)}</span></div></div>}
         {h.other.length > 0 && <div className="hw-row"><div><b>Other</b><span>{things(h.other)}</span></div></div>}
         {learning.length > 0 && h.status !== "rest" && <div className="hw-row"><div><b>Still to practice this month</b><span>{learning.join(", ")}</span></div></div>}

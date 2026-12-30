@@ -153,3 +153,5 @@ button.hi-tag { border: 0; cursor: pointer; display: inline-flex; align-items: c
   display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 10px;
   font: inherit; font-weight: 400; font-size: 16px; line-height: 1.45; background: #fff; color: var(--ink);
 }
+
+.hi-about { margin-top: 12px; } .hi-about > b { font: 700 14px "Archivo Narrow", sans-serif; color: #5e594d; }

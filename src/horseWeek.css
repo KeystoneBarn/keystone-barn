@@ -130,7 +130,21 @@
 .hw-notepick { width: 100%; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 2px; border: 0; border-top: 1px dashed #ddd3bd; background: none; text-align: left; font-size: 16px; color: #33302a; }
 .hw-notepick b { flex: none; min-width: 44px; } .hw-notepick span { font-family: "Source Sans 3", sans-serif; font-weight: 400; overflow-wrap: anywhere; } .hw-notepick .pn-av { margin: 0; }
 /* wide screens: rows sit side by side, so no long gap between a name and its circles */
+.hw-adds { display: flex; gap: 8px; } .hw-adds .hw-add { flex: 1; padding: 0 6px; }
+.hw-said { margin: 0 0 10px; padding: 9px 12px; border-radius: 10px; background: #e9eeda; font-size: 15px; line-height: 1.4; color: #33302a; }
+.ob-days { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 4px; }
+.ob-chip { position: relative; display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: 44px; padding: 0 13px; border-radius: 10px; border: 1.5px solid #a39a80; background: #fff; font: 700 16px "Archivo Narrow", sans-serif; color: #33302a; cursor: pointer; }
+.ob-chip[data-on="1"] { background: #5B6236; border-color: #5B6236; color: #fff; }
+.ob-chip i { width: 11px; height: 11px; border-radius: 50%; } .ob-chip[data-on="1"] i { box-shadow: 0 0 0 1.5px #fff; }
+/* the phone's own date picker, opened by tapping anywhere on the button */
+.ob-chip input[type="date"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+.ob-chip input[type="date"]::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; }
+.ob-chip:focus-within, .ob-chip:focus-visible { outline: 2px solid #2560a8; outline-offset: 2px; }
+.ob-add { display: block; margin-top: 12px; } .ob-add b { display: block; font: 700 14px "Archivo Narrow", sans-serif; color: #5e594d; }
+.ob-add select { box-sizing: border-box; width: 100%; min-height: 44px; margin-top: 4px; padding: 0 10px; border: 1.5px solid #a39a80; border-radius: 10px; background: #fff; font: 400 16px "Source Sans 3", sans-serif; color: #33302a; }
+.ob-from { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 14px; color: #5e594d; }
 @media (min-width: 760px) {
+  .hw-adds .hw-add { flex: none; padding: 0 22px; }
   .hw-goals, .hw-trows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 36px; }
   .hw-trows > :nth-child(-n+2), .hw-goals > :nth-child(-n+2) { border-top: 0; }
   .hw-months { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 36px; align-items: start; }
