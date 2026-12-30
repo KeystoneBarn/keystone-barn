@@ -7,6 +7,7 @@
     /api/locations  where the Paddocks board has the horse right now
     /api/board      open watch-list items and upcoming dates
     /api/care       last farrier / bodywork / weight / dental / vaccine / dewormer / labs (Care.jsx)
+    /api/work       pie chart of the Training Log (WorkChart.jsx)
   Anything missing (no token, ClickUp down) just leaves that section off.
 */
 import { useEffect, useMemo, useState } from "react";
@@ -15,6 +16,7 @@ import { isHorseCareContact, telHref, useContacts } from "./useContacts";
 import { BUCKET_PRODUCTS, STATIC_BUCKETS, WEIGHTS, hayFor, mergeLiveBuckets } from "./bucketData";
 import { useFeedBuckets } from "./useFeedBuckets";
 import { CareSection } from "./Care";
+import WorkChart from "./WorkChart";
 import { useTack } from "./useTack";
 import { BlanketList } from "./Blankets";
 import { ageAndBirth, clipOf, colorOf, diagnoses, heightOf, registeredName, short } from "./horseFacts";
@@ -265,6 +267,8 @@ function StallCard({ name, data, bucket, locations, board }) {
         )}
 
         <CareSection horse={name} />
+
+        <WorkChart horse={name} />
 
         {labs.length > 0 && (
           <div className="hx-section">

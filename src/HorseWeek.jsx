@@ -13,6 +13,9 @@
   Everything is logged through one pop-up (LogSession.jsx): day, minutes, area, who
   rode, a note. A filled circle opens it again to correct it or take it off.
 
+  Usual days (Hugo's training ride, Sundays) show as a dashed circle until done. Tap one
+  to mark it done, move it or skip it, for that week only. Meghann sets them under "Edit".
+
   Ticks save on the site (backend/horse_week.py) and go into the Training Log a
   few minutes later (backend/training_log.py); entries made there count too. Meghann's "Edit" (site PIN) sets each horse to Fine to ride, Check
   with me, Walk only or Resting, and changes goals, month goals and picks.
@@ -21,7 +24,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { HORSE_COLOR } from "./data";
 import { WhoPopup } from "./TodayBox";
-import { bodyLeft, buildPlan, doneToday, left, swap, tally, why } from "./horsePlan";
+import { atLimit, bodyLeft, buildPlan, doneToday, easyDay, left, planned, plannedOn, ridesDone, swap, tally, why } from "./horsePlan";
 import { Person } from "./Person";
 import { FileList } from "./Attach";
 import LogSession, { guessKind } from "./LogSession";
@@ -64,6 +67,7 @@ export default function HorseWeek() {
   const [adding, setAdding] = useState(null);
   const [noting, setNoting] = useState(null);
   const [editing, setEditing] = useState(false);
+  const [planning, setPlanning] = useState(null);  // a planned day tapped: {horse, what, kind, u}
   const [seeing, setSeeing] = useState(null);      // horse an observation is being written for
   const [said, setSaid] = useState("");
 
@@ -129,8 +133,8 @@ export default function HorseWeek() {
           <button key={k} data-on={tab === k ? "1" : "0"} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
-      {tab === "plan" && <Plan data={data} act={act} log={log} open={open} addExtra={setAdding} />}
-      {tab === "horse" && <ByHorse data={data} h={sel} pick={setPicked} log={log} addExtra={setAdding} addNote={setNoting} observe={observe} said={said} />}
+      {tab === "plan" && <Plan data={data} act={act} log={log} open={open} addExtra={setAdding} plan={setPlanning} />}
+      {tab === "horse" && <ByHorse data={data} h={sel} pick={setPicked} log={log} act={act} plan={setPlanning} addExtra={setAdding} addNote={setNoting} observe={observe} said={said} />}
       {tab === "type" && <ByType data={data} kind={kind} setKind={setKind} open={open} />}
       {tab === "month" && <Month data={data} act={act} />}
       {data.autolog && (tab === "horse" || tab === "month") && <p className="hw-more">Ticks go into the Training Log by themselves after about 10 minutes, so there's time to undo.</p>}
@@ -144,6 +148,9 @@ export default function HorseWeek() {
       {logging && createPortal(<LogSession key={logging.tick || logging.extra || "new"} s={logging} days={daysSoFar(data)} today={data.date} me={getName()} riders={data.riders} choices={data.choices}
         onSave={saveLog} onRemove={removeLog} onClose={() => setLogging(null)} />, document.body)}
       {seeing && createPortal(<Observation horse={seeing} me={getName()} onClose={() => setSeeing(null)} onSaved={(m) => { setSeeing(null); setSaid(m); }} />, document.body)}
+      {planning && createPortal(<PlannedDay {...planning} data={data} onClose={() => setPlanning(null)}
+        did={() => { const p = planning; setPlanning(null); log(fromPlan(p, data.date)); }}
+        change={(x) => { const p = planning; setPlanning(null); act("usual", { id: p.u.id, ...x }); }} />, document.body)}
       {noting && createPortal(<NotePick {...noting} pick={(s) => { setNoting(null); log(s); }} onClose={() => setNoting(null)} />, document.body)}
       {err && <p className="td-err">{err}</p>}
       {data.editing && <div className="td-foot"><span /><button className="td-link" onClick={() => setEditing(true)}>Edit horses and goals</button></div>}
@@ -176,8 +183,32 @@ const daysSoFar = (data) => {
   return days;
 };
 
+/* ------------------------------------------------------------------ usual days */
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const long = (iso) => DAYS[new Date(iso + "T12:00").getDay()];
+/* A planned ride, ready for the pop-up that logs it. */
+const fromPlan = ({ horse, what, kind, u }, today) => ({ horse, what, kind, goal: u.goal, day: u.day < today ? u.day : today, usual: u.rider });
+function PlannedDay({ horse, what, u, data, did, change, onClose }) {
+  const all = Array.from({ length: 7 }, (_, i) => { const d = new Date(data.start + "T12:00Z"); d.setUTCDate(d.getUTCDate() + i); return d.toISOString().slice(0, 10); });
+  const others = all.filter((d) => d >= data.date && d !== u.day);
+  return (
+    <div className="td-editor-bg" role="dialog" aria-modal="true" aria-label={`${horse}: ${what}, planned ${long(u.day)}`} onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="td-editor hw-rider hw-log">
+        <div className="hw-loghead"><h3>{horse}: {what}</h3><button className="hw-x" aria-label="Close" onClick={onClose}>✕</button></div>
+        <p className="hw-ask">Planned for {u.day === data.date ? "today" : long(u.day)}{u.rider ? ` with ${u.rider}` : ""}{u.day !== u.usual ? `, moved from ${long(u.usual)}` : ""}.</p>
+        <button className="td-primary hw-planned-did" onClick={did}>It's done</button>
+        {others.length > 0 && <>
+          <p className="hw-ask"><b>Move it, this week only</b></p>
+          <div className="hw-opts">{others.map((d) => <button key={d} onClick={() => change(d === u.usual ? {} : { day: d })}>{d === data.date ? "Today" : long(d)}</button>)}</div>
+        </>}
+        <div className="hw-opts"><button onClick={() => change({ skip: true })}>Skip it this week</button></div>
+      </div>
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ plan */
-function Plan({ data, act, log, open, addExtra }) {
+function Plan({ data, act, log, open, addExtra, plan: change }) {
   const [st, setSt] = useState(() => { const s = read(PLAN_KEY, {}); return { n: s.n || 3, day: s.day, plan: s.plan || [], skipped: s.skipped || [] }; });
   const fresh = st.day === data.date;
   const plan = useMemo(() => buildPlan(data, st.n, fresh ? st.plan : [], fresh ? st.skipped : []), [data, st, fresh]);
@@ -189,6 +220,7 @@ function Plan({ data, act, log, open, addExtra }) {
   const horse = (n) => data.horses.find((h) => h.name === n);
   const todo = (n) => data.month.filter((m) => (m.horse ? m.horse === n && m.stage < 2 : m.horses.some((x) => x.name === n && !x.done))).map((m) => m.title.toLowerCase().replace(/meghann/g, "Meghann"));
   const cards = plan.map((p) => { const h = horse(p.horse), g = h.goals.find((x) => x.id === p.goal); return { h, g }; });
+  const booked = data.horses.flatMap((h) => plannedOn(h, data.date).map((u) => { const g = h.goals.find((x) => x.id === u.goal); return { horse: h.name, what: split(g.label)[0], kind: g.kind, u }; }));
   const did = doneToday(data);
   const done = did.length + data.picks.filter((p) => p.done_day).length;
   const working = cards.some((c) => c.g.kind === "r" || c.g.kind === "g");
@@ -213,6 +245,16 @@ function Plan({ data, act, log, open, addExtra }) {
             {p.horse && horse(p.horse).status !== "ok" && <p>{statusNote(horse(p.horse))}</p>}
           </div>
         ))}
+        {booked.map((p) => (
+          <div key={"u" + p.u.id} className="hw-card" data-done="0">
+            <div className="hw-card-top">
+              <div className="hw-what"><button className="hw-plain" onClick={() => open(p.horse)}><Name name={p.horse} /></button><h4 className="hw-kind" data-k={p.kind}>{p.what}</h4></div>
+              <button className="hw-swap" aria-label={`Move or skip ${p.horse}: ${p.what}`} onClick={() => change(p)}>Move</button>
+              <button className="hw-did" aria-label={`Did it, ${p.horse}: ${p.what}`} onClick={() => log(fromPlan(p, data.date))}>Did it</button>
+            </div>
+            <p>Planned today{p.u.rider ? ` with ${p.u.rider}` : ""}.{horse(p.horse).note ? ` ${horse(p.horse).note}` : ""}</p>
+          </div>
+        ))}
         {cards.map(({ h, g }, i) => {
           const work = g.kind === "r" || g.kind === "g", extra = work ? todo(h.name) : [];
           return (
@@ -223,7 +265,7 @@ function Plan({ data, act, log, open, addExtra }) {
                 <button className="hw-did" aria-label={`Did it, ${h.name}: ${g.label}`} onClick={() => log({ horse: h.name, what: split(g.label)[0], kind: g.kind, goal: g.id })}>Did it</button>
               </div>
               <p>
-                {why(h, g)}{h.note ? ` ${h.note}` : ""}
+                {why(h, g, data.date)}{h.note ? ` ${h.note}` : ""}
                 {h.status === "ok" && extra.length > 0 && <> Could add: {extra.join(", ")}.</>}
                 {work && bodyLeft(h).length > 0 && <> <span className="hw-bodyleft">Body work left:</span> {bodyLeft(h).join(", ")}.</>}
               </p>
@@ -232,7 +274,7 @@ function Plan({ data, act, log, open, addExtra }) {
           );
         })}
       </div>
-      {cards.length === 0 && <p className="td-empty">That's everything for today. Nice work.</p>}
+      {cards.length + booked.length === 0 && <p className="td-empty">That's everything for today. Nice work.</p>}
       {did.length > 0 && (
         <div className="hw-extras hw-didlist">
           <b>Done today</b>
@@ -257,9 +299,12 @@ function Plan({ data, act, log, open, addExtra }) {
 const split = (label) => { const i = label.indexOf(", "); return i < 0 ? [label, ""] : [label.slice(0, i), label.slice(i + 2)]; };
 /* The one small line under a goal, laid out like Meghann's fuel tracker. It's there
    before and after a tick, so rows never grow: who did it is inside the circles. */
-function GoalLine({ g, h, today, addNote }) {
+function GoalLine({ g, h, today, addNote, plans, putBack }) {
   const ticks = g.done.filter((d) => change(d)), title = `${h.name}: ${split(g.label)[0]}`;
   const day = (d) => (g.done.length > 2 ? new Date(d.day + "T12:00").toLocaleDateString("en-US", { weekday: "short" }).slice(0, 2) : dow(d.day, today)) + (g.done.length === 1 && d.detail ? `, ${d.detail}` : "");
+  const next = plans.find((u) => !u.done && !u.skipped), skip = plans.find((u) => !u.done && u.skipped);
+  if (!g.done.length && next) return <span className="hw-line"><span>{next.day === today ? "Planned today" : `Planned ${dow(next.day, today)}`}{next.rider ? `, ${next.rider}` : ""}{next.day < today ? ". Done?" : ""}</span></span>;
+  if (!g.done.length && skip) return <span className="hw-line"><span>Skipped this week</span><button className="td-link hw-notelink" aria-label={`Put back: ${title}`} onClick={() => putBack(skip)}>Put back</button></span>;
   if (!g.done.length) return <span className="hw-line"><span>{split(g.label)[1] || (g.target ? "Not yet" : "Optional")}</span></span>;
   const noted = ticks.filter((t) => t.note || t.files?.length);
   return (
@@ -271,7 +316,7 @@ function GoalLine({ g, h, today, addNote }) {
   );
 }
 
-function ByHorse({ data, h, pick, log, addExtra, addNote, observe, said }) {
+function ByHorse({ data, h, pick, log, act, plan, addExtra, addNote, observe, said }) {
   const [locked, setLocked] = useState("");
   const count = (x) => (x.status === "rest" ? "Resting" : tally(x).join(" of "));
   const learning = data.month.filter((m) => (m.horse ? m.horse === h.name && m.stage < 2 : m.horses.some((x) => x.name === h.name && !x.done))).map((m) => m.title);
@@ -288,12 +333,17 @@ function ByHorse({ data, h, pick, log, addExtra, addNote, observe, said }) {
       <div className="hw-one">
         <div className="td-head"><h3>{h.name}</h3><span className="td-count">{count(h)}{h.status === "rest" ? "" : " this week"}{h.extras.length ? `, +${h.extras.length} extra` : ""}</span></div>
         {(h.status !== "ok" || h.note) && <p className="hw-flag">{statusNote(h)}</p>}
+        {h.status === "ok" && easyDay(h, data.date) && <p className="hw-easy"><b>Easy day</b>, between two rides. Poles, a walk or body work are fine.</p>}
+        {h.status === "ok" && !!h.max_rides && <p className="hw-easy"><b>{h.max_rides} rides a week at most.</b> {ridesDone(h)} done{planned(h).length ? `, ${planned(h).length} planned` : ""}{atLimit(h) ? ", so no more rides this week" : ""}.</p>}
         <div className="hw-goals">{h.goals.filter((g) => h.status !== "rest" || g.kind === "b" || g.kind === "o").map((g) => (
           <div key={g.id} className="hw-row hw-goal">
-            <div><b className="hw-kind" data-k={g.kind}>{split(g.label)[0]}</b><GoalLine g={g} h={h} today={data.date} addNote={addNote} /></div>
+            <div><b className="hw-kind" data-k={g.kind}>{split(g.label)[0]}</b><GoalLine g={g} h={h} today={data.date} addNote={addNote} plans={(h.usual || []).filter((u) => u.goal === g.id)} putBack={(u) => act("usual", { id: u.id })} /></div>
             <div className="hw-pips">
               {Array.from({ length: Math.max(g.target, g.done.length, 1) }, (_, i) => {
                 const d = g.done[i], what = split(g.label)[0];
+                const u = !d && planned(h).filter((x) => x.goal === g.id)[i - g.done.length];
+                if (u) return <button key={i} data-k={g.kind} data-on="0" data-planned="1" aria-label={`${g.label}: planned ${dow(u.day, data.date)}${u.rider ? ` with ${u.rider}` : ""}. Tap to mark it done, move it or skip it`}
+                  onClick={() => plan({ horse: h.name, what, kind: g.kind, u })}>{long(u.day).slice(0, 2)}</button>;
                 return <button key={i} data-k={g.kind} data-on={d ? "1" : "0"}
                   aria-label={`${g.label} ${i + 1}: ${d ? `done ${dow(d.day, data.date)}${d.who ? ` by ${d.who}` : ""}` : "not done"}`} onClick={() => { setLocked(d && !change(d) ? g.id : ""); if (!d) log({ horse: h.name, what, kind: g.kind, goal: g.id }); else if (change(d)) log(change(d, h.name, what, g.kind, g.id)); }}>{d && (d.who ? <Person name={d.who} plain /> : "✓")}</button>;
               })}
@@ -398,6 +448,7 @@ function Editor({ data, setData, start, onClose }) {
   const h = data.horses.find((x) => x.name === name);
   const [note, setNote] = useState(h.note || "");
   const [goal, setGoal] = useState({ label: "", kind: "r" });
+  const [usual, setUsual] = useState({ goal: "", dow: "0", rider: "" });
   const [month, setMonth] = useState({ title: "", horse: "" });
   const [pick, setPick] = useState({ text: "", horse: "" });
 
@@ -422,8 +473,9 @@ function Editor({ data, setData, start, onClose }) {
       return true;
     } catch { setErr("Didn't save. Try again."); return false; }
   };
-  const choose = (n) => { setName(n); setNote(data.horses.find((x) => x.name === n).note || ""); setSaved(""); };
+  const choose = (n) => { setName(n); setUsual({ goal: "", dow: "0", rider: "" }); setNote(data.horses.find((x) => x.name === n).note || ""); setSaved(""); };
   const target = (g, d) => call(`goals/${g.id}`, "PUT", { horse: h.name, label: g.label, kind: g.kind, target: g.target + d }, `Saved: ${h.name}, ${g.label} ${g.target + d ? `${g.target + d}× a week` : "optional"}.`);
+  const limit = (n) => call(`horses/${h.name}`, "PUT", { status: h.status, note: h.note, max_rides: n }, `Saved: ${h.name}, ${n ? `${n} rides a week at most` : "no ride limit"}.`);
   const horses = data.horses.map((x) => x.name);
 
   return (
@@ -464,6 +516,25 @@ function Editor({ data, setData, start, onClose }) {
                 <select value={goal.kind} onChange={(e) => setGoal({ ...goal, kind: e.target.value })} aria-label="Type">{KINDS.map(([k]) => <option key={k} value={k}>{KIND_ONE[k]}</option>)}</select>
                 <input value={goal.label} onChange={(e) => setGoal({ ...goal, label: e.target.value })} placeholder="Add a goal, like Body work" aria-label="New weekly goal" />
                 <button className="td-primary" disabled={!goal.label.trim()} onClick={async () => { if (await call("goals", "POST", { horse: h.name, ...goal, target: 1 }, `Added ${goal.label} for ${h.name}.`)) setGoal({ ...goal, label: "" }); }}>Add</button>
+              </div>
+            </section>
+            <section className="td-ed-sec">
+              <h4>{h.name}'s usual days</h4>
+              {(h.usual || []).map((u) => { const g = h.goals.find((x) => x.id === u.goal); return (
+                <div key={u.id} className="hw-egoal"><b className="hw-kind" data-k={g.kind}>{DAYS[u.dow]}: {g.label}{u.rider ? ` with ${u.rider}` : ""}</b><span><button className="td-link" onClick={() => call(`usual-days/${u.id}/off`, "POST", null, `Took ${h.name}'s ${DAYS[u.dow]} ${g.label.toLowerCase()} off.`)}>Take off</button></span></div>); })}
+              <div className="td-form-row">
+                <select value={usual.goal} onChange={(e) => setUsual({ ...usual, goal: e.target.value })} aria-label="What"><option value="">What?</option>{h.goals.filter((g) => "rg".includes(g.kind)).map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}</select>
+                <select value={usual.dow} onChange={(e) => setUsual({ ...usual, dow: e.target.value })} aria-label="Day">{DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</select>
+                <select value={usual.rider} onChange={(e) => setUsual({ ...usual, rider: e.target.value })} aria-label="Who rides"><option value="">Anyone</option>{data.riders.map((r) => <option key={r}>{r}</option>)}</select>
+                <button className="td-primary" disabled={!usual.goal} onClick={async () => { if (await call("usual-days", "POST", { goal: +usual.goal, dow: +usual.dow, rider: usual.rider || null }, `Added a usual ${DAYS[usual.dow]} for ${h.name}.`)) setUsual({ goal: "", dow: "0", rider: "" }); }}>Add</button>
+              </div>
+              <div className="hw-egoal">
+                <b>Most rides a week</b>
+                <span>
+                  <button aria-label="One fewer" disabled={!h.max_rides} onClick={() => limit(h.max_rides - 1)}>−</button>
+                  <em>{h.max_rides || "No limit"}</em>
+                  <button aria-label="One more" disabled={h.max_rides >= 7} onClick={() => limit((h.max_rides || 0) + 1)}>+</button>
+                </span>
               </div>
             </section>
             <section className="td-ed-sec">

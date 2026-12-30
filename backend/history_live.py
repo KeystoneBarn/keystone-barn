@@ -582,7 +582,8 @@ class _HistoryCache:
             _save_index(index)
             for list_id, source in ((HEALTH_LIST_ID, "health"), (TRAINING_LIST_ID, "training")):
                 try:
-                    for t in _fetch(session, list_id, since):
+                    # The whole Training Log, not just 400 days: work_chart.py counts it all.
+                    for t in _fetch(session, list_id, 0 if full and source == "training" else since):
                         if source == "health" and _dropdown_name(t, F_NOTE_TYPE) == APPT_NOTE:
                             continue                   # visits have their own fetch below
                         by_task[t["id"]] = to_log_posts(t, source)

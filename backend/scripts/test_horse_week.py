@@ -153,4 +153,46 @@ W.pick_done(W.TickBody(id=pid, who="Sydney"))
 assert W.payload()["picks"][0]["done_by"] == "Sydney"
 DAY = date(2026, 12, 17)
 assert W.payload()["picks"] == [], "a finished pick is gone the next day"
+
+# usual days: seeded once, done by whatever fills the goal, moved or skipped for one week
+DAY = date(2026, 12, 14)
+load([(13, "Hugo", "Training ride with Jennifer")])
+us = lambda n="Hugo": horse(n)["usual"]
+assert [(u["dow"], u["rider"], u["done"]) for u in us()] == [(0, "Jennifer", True), (2, None, False)]
+assert [(u["dow"], u["rider"]) for u in us("Avelin")] == [(0, "Pat")] and us("Linka") == []
+assert horse("Ulyssa")["max_rides"] == 3 and horse("Hugo")["max_rides"] is None
+les = us()[1]["id"]
+W.change_usual(W.UsualWeekBody(id=les, day="2026-12-17", who="Clara"))
+assert us()[1]["day"] == "2026-12-17" and us()[1]["usual"] == "2026-12-15"
+W.change_usual(W.UsualWeekBody(id=les, skip=True))
+assert us()[1]["skipped"]
+DAY = date(2026, 12, 21)
+assert us()[1]["day"] == "2026-12-22" and not us()[1]["skipped"], "next week is back to usual"
+DAY = date(2026, 12, 14)
+W.change_usual(W.UsualWeekBody(id=les))
+assert us()[1]["day"] == "2026-12-15"
+load([(13, "Hugo", "Training ride with Jennifer"), (14, "Hugo", "Lesson with Clara")])
+assert us()[1]["done"] and us()[1]["day"] == "2026-12-14", "done a day early"
+load([(13, "Hugo", "Training ride with Jennifer")])
+for bad in (lambda: W.change_usual(W.UsualWeekBody(id=les, day="2026-12-25")), lambda: W.add_usual(W.UsualBody(goal=1, dow=1), x_pin="nope")):
+    try:
+        bad()
+        raise SystemExit("should have been refused")
+    except HTTPException:
+        pass
+W.set_horse("Ulyssa", W.HorseBody(status="ok"), x_pin="test-pin")
+assert horse("Ulyssa")["max_rides"] == 3, "saving a note leaves the limit"
+W.set_horse("Ulyssa", W.HorseBody(status="ok", max_rides=0), x_pin="test-pin")
+assert horse("Ulyssa")["max_rides"] is None
+lin = horse("Linka")["goals"][0]["id"]
+W.add_usual(W.UsualBody(goal=lin, dow=4, rider="Kim"), x_pin="test-pin")
+assert us("Linka")[0]["rider"] == "Kim"
+W.take_off("usual-days", us("Linka")[0]["id"], x_pin="test-pin")
+assert us("Linka") == []
+
+# the pie chart's counts
+import work_chart as C
+load([(13, "Hugo", "Training ride with Jennifer"), (13, "Hugo", "Poles"), (13, "Hugo", "Poles"), (14, "Hugo", "Rest day"), (14, "Dahlia", "Bom-Bom"), (12, "Hugo", "Driving tack fitting")])
+assert C.work("Hugo")["rows"] == [["2026-12-12", "g", "Other", 1], ["2026-12-13", "g", "Poles", 2], ["2026-12-13", "r", "Training ride", 1]]
+assert ["2026-12-14", "b", "Massage", 1] in C.work("all")["rows"]
 print("horse week: all good")

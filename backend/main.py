@@ -638,6 +638,8 @@ from barn_notes import router as barn_notes_router
 app.include_router(barn_notes_router)
 import note_files
 app.include_router(note_files.router)
+from work_chart import router as work_router
+app.include_router(work_router)
 from history_edit import router as history_edit_router
 app.include_router(history_edit_router)
 app.include_router(tag_router)

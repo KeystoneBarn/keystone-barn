@@ -22,7 +22,7 @@ function chipsFor(what, kind, choices) {
   };
 }
 /* The type of something typed in by hand. The site decides for itself too (kind_of). */
-export const guessKind = (what) => (/red ?light|bemer|pemf|massage|stretch|chiro|squish|\bpads?\b/i.test(what) ? "b"
+export const guessKind = (what) => (/red ?light|bemer|pemf|massage|bom[- ]?bom|stretch|chiro|squish|\bpads?\b/i.test(what) ? "b"
   : /\b(poles?|lung\w*|liberty|ground ?work|hand ?walk|in[- ]hand|trailer|desensiti\w*)\b/i.test(what) ? "g"
     : /\b(ride|rode|riding|lesson|driv\w+)\b/i.test(what) ? "r" : "o");
 
@@ -35,7 +35,7 @@ function Chips({ label, options, isOn, onTap, wrap }) {
   );
 }
 
-/* s: {horse, what, kind, day, title?} to log, plus {edit: true, mins, spec, note, files} to change one. */
+/* s: {horse, what, kind, day, usual?} to log (usual: who normally rides it), plus {edit: true, mins, spec, note, files} to change one. */
 export default function LogSession({ s, days, today, me, riders, choices, onSave, onRemove, onClose }) {
   const [day, setDay] = useState(s.day || today);
   const [mins, setMins] = useState(s.mins || 0);
@@ -48,7 +48,7 @@ export default function LogSession({ s, days, today, me, riders, choices, onSave
   const drove = /driv/i.test(s.what);
   const ask = s.kind === "r" && !s.edit;
   const save = (rider) => onSave({ mins: mins || (s.edit ? 0 : null), spec, note: note.trim(), files: added.map((f) => f.id), ...(s.edit ? {} : { day }), ...(rider ? { rider } : {}) });
-  const who = [me, ...riders.filter((r) => r !== me)].filter((r) => riders.includes(r));
+  const who = [...new Set([s.usual, me, ...riders])].filter((r) => riders.includes(r));     // whoever usually rides it first
   const dayName = (d) => (d === today ? "Today" : new Date(d + "T12:00").toLocaleDateString("en-US", { weekday: "short" }));
   return (
     <div className="td-editor-bg" role="dialog" aria-modal="true" aria-label={`${s.horse}: ${s.what}`} onClick={(e) => e.target === e.currentTarget && onClose()}>

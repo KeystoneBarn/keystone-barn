@@ -156,3 +156,6 @@
   .hw-tabs button { font-size: 15px; padding-left: 3px; padding-right: 3px; }
   .hw-chiprow .hw-opts { gap: 4px; } .hw-chiprow .hw-opts button { font-size: 15px; }
 }
+.hw-goal .hw-pips button[data-planned="1"] { border-style: dashed; border-width: 2px; background: #fbf4ee; color: #6b5a48; font: 700 13px "Source Sans 3", sans-serif; }
+.hw-easy { margin: 8px 0; padding: 8px 12px; border-radius: 10px; background: #eef2e8; color: #3d4224; font-size: 15px; line-height: 1.4; }
+.hw-planned-did { width: 100%; min-height: 48px; margin: 4px 0 8px; }

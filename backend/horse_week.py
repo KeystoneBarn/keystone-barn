@@ -25,6 +25,11 @@ of work at a time, "3 of 6 this week", never everything on one screen.
   what was worked on or used (CHOICES), like "20 min, neck, back".
 * Month goals: "every horse once" (starts fresh each month), or one horse
   learning one thing (Learning, Getting it, Got it).
+* Usual days: a goal with its own weekday and rider (Hugo's training ride, Sundays with
+  Jennifer). Shows as planned until it's done. Anyone can move or skip it, for that week
+  only; the usual day itself is Meghann's to change. Seeded from their answers, 2026-12-30.
+* Most rides a week (max_rides): Ulyssa 3. Ideas stop offering rides once done and planned
+  reach it. Driving isn't counted.
 * Picks: something Meghann puts at the top of the plan until it's done.
 
 Anyone with the link can tick, like the Today list. Editing needs APPROVER_PIN.
@@ -53,6 +58,8 @@ SEED_PATH = os.path.join(os.path.dirname(__file__), "horse_week_seed.json")
 HORSES = ["Hugo", "DeNozzo", "Dahlia", "Ratatouille", "Stendahl", "Avelin", "Linka", "Ulyssa", "Tammy", "Mickey", "Qu"]
 STATUSES = ("ok", "ask", "walk", "rest")
 DRIVES = ("Hugo", "Stendahl", "Avelin")     # drive once a week (Meghann, 2026-12-30); for the rest it's an extra
+USUAL = [(h, "Training", 0, "Jennifer") for h in ("Hugo", "Dahlia", "DeNozzo")] + [("Avelin", "Lesson", 0, "Pat")] \
+    + [(h, "Lesson", 2, None) for h in ("DeNozzo", "Dahlia", "Hugo")]      # first run only
 KINDS = ("r", "g", "b", "o")     # rides, ground, body, other: the whiteboard's key
 
 
@@ -102,6 +109,25 @@ def _db():
                 con.execute("INSERT INTO hw_goals (horse,label,kind,target) VALUES (?,'Driving','r',1)", (h,))
             con.execute("PRAGMA user_version = 1")
         con.commit()
+    if "max_rides" not in {r["name"] for r in con.execute("PRAGMA table_info(hw_horses)")}:
+        con.execute("ALTER TABLE hw_horses ADD COLUMN max_rides INTEGER")
+    # dow: 0 is Sunday. rider: who usually rides.
+    con.execute("""CREATE TABLE IF NOT EXISTS hw_usual (id INTEGER PRIMARY KEY AUTOINCREMENT, goal_id INTEGER NOT NULL, dow INTEGER NOT NULL,
+                   rider TEXT, active INTEGER NOT NULL DEFAULT 1)""")
+    # One week's change. day NULL: skipped.
+    con.execute("""CREATE TABLE IF NOT EXISTS hw_usual_week (usual_id INTEGER NOT NULL, week TEXT NOT NULL, day TEXT, who TEXT, at TEXT NOT NULL,
+                   PRIMARY KEY (usual_id, week))""")
+    if con.execute("PRAGMA user_version").fetchone()[0] < 2:
+        con.commit()
+        con.execute("BEGIN IMMEDIATE")
+        if con.execute("PRAGMA user_version").fetchone()[0] < 2:
+            for h, label, dow, rider in USUAL:
+                g = con.execute("SELECT id FROM hw_goals WHERE horse=? AND active=1 AND kind='r' AND label LIKE ? ORDER BY id", (h, label + "%")).fetchone()
+                if g:
+                    con.execute("INSERT INTO hw_usual (goal_id,dow,rider) VALUES (?,?,?)", (g["id"], dow, rider))
+            con.execute("UPDATE hw_horses SET max_rides=3 WHERE horse='Ulyssa'")
+            con.execute("PRAGMA user_version = 2")
+        con.commit()
     return con
 
 
@@ -111,7 +137,7 @@ def _seed(con):
         seed = json.load(f)
     for h in HORSES:
         s = seed["horses"].get(h, {})
-        con.execute("INSERT OR IGNORE INTO hw_horses VALUES (?,?,?,?)", (h, s.get("status", "ok"), s.get("note"), _now()))
+        con.execute("INSERT OR IGNORE INTO hw_horses (horse,status,note,updated_at) VALUES (?,?,?,?)", (h, s.get("status", "ok"), s.get("note"), _now()))
         for label, kind, target in s.get("goals", []):
             con.execute("INSERT INTO hw_goals (horse,label,kind,target) VALUES (?,?,?,?)", (h, label, kind, target))
     for m in seed["month"]:
@@ -125,7 +151,7 @@ def week_start(d):
 
 
 # ------------------------------------------------------------------ Training Log
-BODY = re.compile(r"\b(red ?light|bemer|pemf|massage|stretch|chiro|bodywork|balance pads?|sure ?foot|squishy)", re.I)
+BODY = re.compile(r"\b(red ?light|bemer|pemf|massage|bom[- ]?bom|stretch|chiro|bodywork|balance pads?|sure ?foot|squishy)", re.I)
 OTHER = re.compile(r"\b(bath|wash|groom|clip|turn ?out|tied|arena time)", re.I)
 WALK = re.compile(r"\bwalk\b", re.I)
 GROUND = re.compile(r"\b(poles?|cavaletti|hand ?walk|lung\w*|ground ?work|desensiti\w*|liberty|round ?pen|in[- ]hand|strength|mounting block|trailer)", re.I)
@@ -156,7 +182,7 @@ FILLS = [
     (RIDE, [r"\bpractice\b", r"\bfun\b"]),
 ]
 # Body and other work: the log's words -> a goal named the same thing.
-SAME = [re.compile(x, re.I) for x in (r"bemer", r"red ?light", r"pemf", r"massage|stretch", r"squish|balance pad|sure ?foot", r"bath|wash", r"turn ?out")]
+SAME = [re.compile(x, re.I) for x in (r"bemer", r"red ?light", r"pemf", r"massage|stretch|bom[- ]?bom", r"squish|balance pad|sure ?foot", r"bath|wash", r"turn ?out")]
 
 
 def _same_goal(title, kind, goals):
@@ -199,7 +225,7 @@ def _log_entries(ws, we):
 MINUTES = (5, 10, 15, 20, 30, 45, 60, 90, 120)
 # The Training Log's Area and Pads choices. training_log.py keeps these the same as ClickUp,
 # so a pad added there shows up here by itself; this is only what they were on 2026-12-30.
-CHOICES = {"area": ["Poll", "Neck", "Back", "Stifle", "Hock", "Hoof", "Other"], "pads": ["Physio pad", "Hard", "Soft"]}
+CHOICES = {"area": ["Poll", "Neck", "Back", "Stifle", "Hock", "Hoof", "Other"], "pads": ["Physio pad", "Hard", "Soft", "Wedge"]}
 
 
 def _mins(m):
@@ -287,6 +313,24 @@ def _count(goals, ticks, entries, walks):
     return done, loose
 
 
+def _usual(con, ws, goals):
+    """This week's planned days for one horse's goals (after their done lists are filled)."""
+    moved = {r["usual_id"]: r["day"] for r in con.execute("SELECT usual_id, day FROM hw_usual_week WHERE week=?", (ws.isoformat(),))}
+    out = []
+    for g in goals:
+        plans = []
+        for r in con.execute("SELECT * FROM hw_usual WHERE goal_id=? AND active=1", (g["id"],)):
+            usual = (ws + timedelta(days=r["dow"])).isoformat()
+            day = moved.get(r["id"], usual)
+            plans.append({"id": r["id"], "goal": g["id"], "dow": r["dow"], "usual": usual, "day": day or usual, "rider": r["rider"],
+                          "skipped": day is None, "done": False})
+        plans.sort(key=lambda p: (p["skipped"], p["day"]))
+        for p, did in zip(plans, g["done"]):     # whatever day it was done, that's this week's one
+            p.update(done=True, skipped=False, day=did["day"])
+        out += plans
+    return out
+
+
 def payload():
     d = barn_today()
     ws = week_start(d)
@@ -337,7 +381,7 @@ def payload():
         extras.sort(key=lambda x: x["day"])
         horses.append({
             "name": h, "status": s["status"] if s else "ok", "note": s["note"] if s else None, "goals": goals,
-            "extras": extras,
+            "extras": extras, "usual": _usual(con, ws, goals), "max_rides": s["max_rides"] if s else None,
             # Anything logged that has no goal of its own (chiro, a bath...).
             "body": [x for x in loose if kind_of(x["what"]) == "b"],
             "other": [x for x in loose if kind_of(x["what"]) == "o"],
@@ -532,6 +576,29 @@ def month_tick(b: TickBody):
     return payload()
 
 
+class UsualWeekBody(BaseModel):
+    id: int
+    day: Optional[str] = None       # move it to this day, this week only
+    skip: bool = False              # neither: back to the usual day
+    who: Optional[str] = None
+
+
+@router.post("/api/horse-week/usual")
+def change_usual(b: UsualWeekBody):
+    con = _db()
+    _row(con, "hw_usual", b.id)
+    ws = week_start(barn_today())
+    if b.day and b.day not in [(ws + timedelta(days=i)).isoformat() for i in range(7)]:
+        con.close()
+        raise HTTPException(400, "Pick a day this week")
+    con.execute("DELETE FROM hw_usual_week WHERE usual_id=? AND week=?", (b.id, ws.isoformat()))
+    if b.day or b.skip:
+        con.execute("INSERT INTO hw_usual_week VALUES (?,?,?,?,?)", (b.id, ws.isoformat(), None if b.skip else b.day, _who(b.who), _now()))
+    con.commit()
+    con.close()
+    return payload()
+
+
 @router.post("/api/horse-week/pick")
 def pick_done(b: TickBody):
     con = _db()
@@ -547,6 +614,7 @@ def pick_done(b: TickBody):
 class HorseBody(BaseModel):
     status: str
     note: Optional[str] = None
+    max_rides: Optional[int] = None     # left out: unchanged. 0: no limit
 
 
 class GoalBody(BaseModel):
@@ -594,8 +662,25 @@ def set_horse(horse: str, b: HorseBody, x_pin: Optional[str] = Header(None)):
     _need_pin(x_pin)
     if b.status not in STATUSES:
         raise HTTPException(400, "No such status")
-    return _write("UPDATE hw_horses SET status=?, note=?, updated_at=? WHERE horse=?",
-                  (b.status, (b.note or "").strip()[:160] or None, _now(), _known(horse)))
+    return _write("UPDATE hw_horses SET status=?, note=?, updated_at=?, max_rides=CASE WHEN ? IS NULL THEN max_rides ELSE nullif(?, 0) END WHERE horse=?",
+                  (b.status, (b.note or "").strip()[:160] or None, _now(), b.max_rides, max(0, min(7, b.max_rides or 0)), _known(horse)))
+
+
+class UsualBody(BaseModel):
+    goal: int
+    dow: int
+    rider: Optional[str] = None
+
+
+@router.post("/api/horse-week/usual-days")
+def add_usual(b: UsualBody, x_pin: Optional[str] = Header(None)):
+    _need_pin(x_pin)
+    if b.dow not in range(7):
+        raise HTTPException(400, "No such day")
+    con = _db()
+    _row(con, "hw_goals", b.goal)
+    con.close()
+    return _write("INSERT INTO hw_usual (goal_id,dow,rider) VALUES (?,?,?)", (b.goal, b.dow, b.rider if b.rider in RIDERS else None))
 
 
 def _goal(b):
@@ -635,7 +720,7 @@ def add_pick(b: PickBody, x_pin: Optional[str] = Header(None)):
 def take_off(what: str, rid: int, x_pin: Optional[str] = Header(None)):
     """Take something off the list. Its ticks are kept."""
     _need_pin(x_pin)
-    table = {"goals": "hw_goals", "month-goals": "hw_month", "picks": "hw_picks"}.get(what)
+    table = {"goals": "hw_goals", "month-goals": "hw_month", "picks": "hw_picks", "usual-days": "hw_usual"}.get(what)
     if not table:
         raise HTTPException(404, "No such list")
     return _write(f"UPDATE {table} SET active=0 WHERE id=?", (rid,))

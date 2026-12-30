@@ -80,6 +80,7 @@ SORTS = [
     (r"bemer", "bemer", "14086aee-a313-42db-b812-1ddd5d6e6843"),
     (r"red ?light", "redlight", "2f2d738e-9b56-471e-a123-014dd2d6a480"),
     (r"pemf", "pemf", "4648532a-3e4e-4eb3-a8bc-6d4a5ff09193"),
+    (r"bom[- ]?bom", "bombom", "a77f8ffa-c5d0-41f1-822f-3262d24ea16a"),     # percussive massage gun
     (r"massage|stretch", "massage", "9dc19344-be3a-406e-ba65-88df6aaffb1e"),
     (r"squish|balance pad|sure ?foot", "pads", None),
     (r"\blesson\b", "lesson", "3360c35a-45c1-4e2b-adac-16ad6a313aae"),

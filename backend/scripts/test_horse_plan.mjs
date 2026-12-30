@@ -1,6 +1,6 @@
 // Run: node backend/scripts/test_horse_plan.mjs
 import assert from "node:assert";
-import { buildPlan, candidates, doneToday, swap } from "../../src/horsePlan.js";
+import { atLimit, buildPlan, candidates, doneToday, easyDay, plannedOn, swap } from "../../src/horsePlan.js";
 let id = 0;
 const g = (label, kind, target, ...days) => ({ id: ++id, label, kind, target, done: days.map((day) => ({ day })) });
 const h = (name, status, goals) => ({ name, status, goals, days: [...new Set(goals.flatMap((x) => x.done.map((d) => d.day)))] });
@@ -53,4 +53,27 @@ assert.equal(did.filter((d) => d[2] === "b").length, 18, "then Bemer and one red
 assert(did.slice(0, 6).every((d) => d[2] !== "b"), "riding comes first");
 assert.equal(new Set(did.map(String)).size, did.length);
 assert.equal(doneToday(day).length, 27);
+
+// usual days: Sunday training, Tuesday lesson
+{
+  const S = "2026-12-13", M = "2026-12-14", U = "2026-12-15";
+  const dh = h("Dahlia", "ok", [g("Training ride", "r", 1, S), g("Lesson", "r", 1), g("Practice ride", "r", 1), g("Poles", "g", 2)]);
+  dh.usual = [{ id: 1, goal: dh.goals[0].id, usual: S, day: S, done: true, skipped: false }, { id: 2, goal: dh.goals[1].id, usual: U, day: U, done: false, skipped: false }];
+  const at = (date) => candidates({ date, horses: [dh] }).map((c) => dh.goals.find((x) => x.id === c.goal).label);
+  assert(easyDay(dh, M)); assert(!easyDay(dh, U));
+  assert.deepEqual(at(M), ["Poles"], "easy Monday: poles are fine, a ride isn't");
+  assert.equal(plannedOn(dh, U).length, 1); assert.deepEqual(at(U), [], "planned today: nothing else suggested");
+  dh.usual[1].skipped = true;
+  assert(!easyDay(dh, M), "lesson skipped, so Monday is an ordinary day");
+  // Saturday before a usual Sunday, after a Friday ride moved there
+  dh.usual[1] = { ...dh.usual[1], skipped: false, day: "2026-12-18" };
+  assert(easyDay(dh, "2026-12-19"), "next Sunday counts too");
+  // most rides a week
+  const ul = h("Ulyssa", "ok", [g("Training ride", "r", 1, S), g("Practice ride", "r", 1), g("Driving", "r", 1, S), g("Poles", "g", 2, M, U)]);
+  ul.max_rides = 3; ul.extras = [{ what: "Trail ride", kind: "r", day: M }];
+  assert(!atLimit(ul), "driving isn't a ride");
+  assert.equal(candidates({ date: T, horses: [ul] }).length, 1);
+  ul.extras.push({ what: "Ride", kind: "r", day: U });
+  assert(atLimit(ul)); assert.equal(candidates({ date: T, horses: [ul] }).length, 0);
+}
 console.log("horse plan: all good");
