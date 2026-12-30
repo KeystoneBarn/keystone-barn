@@ -45,7 +45,7 @@ W.datetime = Clock
 load(LOG)
 assert (W.payload()["start"], W.payload()["end"]) == ("2026-12-13", "2026-12-19")
 assert W.week_start(date(2026, 12, 13)) == date(2026, 12, 13) and W.week_start(date(2026, 12, 19)) == date(2026, 12, 13)
-assert tally("Hugo") == {"Training ride": 1, "Lesson": 1, "Practice ride": 0, "Fun ride": 1, "Poles": 0, "Bemer": 1,
+assert tally("Hugo") == {"Training ride": 1, "Lesson": 1, "Practice ride": 0, "Fun ride": 0, "Driving": 1, "Poles": 0, "Bemer": 1,
                          "Targeted red light": 0, "Massage or stretch": 0, "PEMF": 0, "Squishy pads": 0}
 assert horse("Hugo")["body"] == [] and tally("Ratatouille")["PEMF"] == 1
 # ticking a Bemer doesn't hide a red light logged the same day, or count a logged Bemer twice
@@ -58,6 +58,38 @@ assert "2026-12-16" in horse("Hugo")["days"] and "2026-12-15" not in horse("Avel
 W.tick(W.TickBody(id=bem, on=False))
 load(LOG)
 assert tally("Ratatouille")["Practice ride"] == 1
+# someone else riding the same day doesn't hide the ride already in the log; the same rider's tick is that ride
+fun = next(g for g in horse("DeNozzo")["goals"] if g["label"] == "Fun ride")["id"]
+ridden = lambda: sum(len(g["done"]) for g in horse("DeNozzo")["goals"] if g["kind"] == "r")
+W.tick(W.TickBody(id=fun, who="Clara", rider="Clara"))
+assert ridden() == 2
+W.tick(W.TickBody(id=fun, on=False)); W.tick(W.TickBody(id=fun, who="Sydney", rider="Sydney"))
+assert ridden() == 1
+W.tick(W.TickBody(id=fun, on=False))
+# Driving is its own weekly goal for three horses, listed with the rides; an extra for everyone else
+drivers = lambda: [h["name"] for h in W.payload()["horses"] if any(g["label"] == "Driving" for g in h["goals"])]
+assert sorted(drivers()) == ["Avelin", "Hugo", "Stendahl"]
+assert [g["label"] for g in horse("Hugo")["goals"]][:6] == ["Training ride", "Lesson", "Practice ride", "Fun ride", "Driving", "Poles"]
+load(LOG + [(16, "Dahlia", "Driving with Pat")])
+assert tally("Dahlia")["Fun ride"] == tally("Dahlia")["Practice ride"] == 0 and horse("Dahlia")["extras"][0]["what"] == "Driving"
+load(LOG)
+# a fun ride and a drive on one day are two things, even with the same rider
+fun = next(g for g in horse("Hugo")["goals"] if g["label"] == "Fun ride")["id"]
+W.tick(W.TickBody(id=fun, who="Sydney", rider="Sydney"))
+assert tally("Hugo")["Fun ride"] == tally("Hugo")["Driving"] == 1
+W.tick(W.TickBody(id=fun, on=False))
+# added as an extra, it fills an open Driving goal and can still be changed; the second one is extra
+for r in ("Pat", "Kim"):
+    W.extra(W.ExtraBody(horse="Stendahl", what="Driving", who="Clara", rider=r, mins=45))
+d = next(g for g in horse("Stendahl")["goals"] if g["label"] == "Driving")["done"]
+assert [x["who"] for x in d] == ["Pat"] and d[0]["id"] and [x["who"] for x in horse("Stendahl")["extras"]] == ["Kim"]
+for x in d + horse("Stendahl")["extras"]:
+    W.extra(W.ExtraBody(id=x["id"], on=False))
+# taken out of a horse's week by Meghann, it stays out
+drive = next(g for g in horse("Avelin")["goals"] if g["label"] == "Driving")["id"]
+con = W._db(); con.execute("UPDATE hw_goals SET active=0 WHERE id=?", (drive,)); con.commit(); con.close()
+assert sorted(drivers()) == ["Hugo", "Stendahl"]
+con = W._db(); con.execute("UPDATE hw_goals SET active=1 WHERE id=?", (drive,)); con.commit(); con.close()
 assert not any(tally("Linka").values()), "last week's ride must not count"
 assert tally("Qu")["Walk, in hand or under saddle"] == 2
 assert [o["what"] for o in horse("Avelin")["other"]] == ["Bath"]

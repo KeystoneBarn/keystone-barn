@@ -21,7 +21,8 @@ of work at a time, "3 of 6 this week", never everything on one screen.
 * Extras: something done that isn't in the ideal week, like a second lesson. They
   show beside the goals, never fill one, and count as work that day.
 * Notes: a few words on a tick or an extra ("tripped a lot"), then or later. They go
-  into that session's Training Log entry.
+  into that session's Training Log entry. So do the pop-up's chips: minutes, and
+  what was worked on or used (CHOICES), like "20 min, neck, back".
 * Month goals: "every horse once" (starts fresh each month), or one horse
   learning one thing (Learning, Getting it, Got it).
 * Picks: something Meghann puts at the top of the plan until it's done.
@@ -51,6 +52,7 @@ SEED_PATH = os.path.join(os.path.dirname(__file__), "horse_week_seed.json")
 # Column order on the barn's whiteboard.
 HORSES = ["Hugo", "DeNozzo", "Dahlia", "Ratatouille", "Stendahl", "Avelin", "Linka", "Ulyssa", "Tammy", "Mickey", "Qu"]
 STATUSES = ("ok", "ask", "walk", "rest")
+DRIVES = ("Hugo", "Stendahl", "Avelin")     # drive once a week (Meghann, 2026-12-30); for the rest it's an extra
 KINDS = ("r", "g", "b", "o")     # rides, ground, body, other: the whiteboard's key
 
 
@@ -79,11 +81,27 @@ def _db():
                    kind TEXT NOT NULL, day TEXT NOT NULL, who TEXT, rider TEXT, at TEXT NOT NULL, undone_at TEXT)""")
     con.execute("CREATE TABLE IF NOT EXISTS hw_log (src TEXT PRIMARY KEY, task_id TEXT NOT NULL, made INTEGER NOT NULL, at TEXT NOT NULL)")
     # note: what was said about it. noted: the note already in the log entry. seen: when we last wrote that entry.
-    for table, col, sort in (("hw_ticks", "note", "TEXT"), ("hw_extras", "note", "TEXT"), ("hw_log", "noted", "TEXT"), ("hw_log", "seen", "INTEGER")):
+    # chips: the minutes, areas and pads already in its fields.
+    for table, col, sort in (("hw_ticks", "note", "TEXT"), ("hw_extras", "note", "TEXT"), ("hw_log", "noted", "TEXT"), ("hw_log", "seen", "INTEGER"),
+                             ("hw_log", "chips", "TEXT")):
         if col not in {r["name"] for r in con.execute(f"PRAGMA table_info({table})")}:
             con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {sort}")
+    for table in ("hw_ticks", "hw_extras"):
+        for col, sort in (("mins", "INTEGER"), ("spec", "TEXT")):
+            if col not in {r["name"] for r in con.execute(f"PRAGMA table_info({table})")}:
+                con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {sort}")
+    # Log entries training_log.py deleted after an undo. The History cache can hold them for hours.
+    con.execute("CREATE TABLE IF NOT EXISTS hw_gone (task_id TEXT PRIMARY KEY, at TEXT NOT NULL)")
     if not con.execute("SELECT 1 FROM hw_horses LIMIT 1").fetchone():
         _seed(con)
+    if con.execute("PRAGMA user_version").fetchone()[0] < 1:      # once, so it stays gone if Meghann removes it
+        con.commit()
+        con.execute("BEGIN IMMEDIATE")          # two phones at once: the second waits, then sees it's done
+        if con.execute("PRAGMA user_version").fetchone()[0] < 1:
+            for h in DRIVES:
+                con.execute("INSERT INTO hw_goals (horse,label,kind,target) VALUES (?,'Driving','r',1)", (h,))
+            con.execute("PRAGMA user_version = 1")
+        con.commit()
     return con
 
 
@@ -112,6 +130,7 @@ OTHER = re.compile(r"\b(bath|wash|groom|clip|turn ?out|tied|arena time)", re.I)
 WALK = re.compile(r"\bwalk\b", re.I)
 GROUND = re.compile(r"\b(poles?|cavaletti|hand ?walk|lung\w*|ground ?work|desensiti\w*|liberty|round ?pen|in[- ]hand|strength|mounting block|trailer)", re.I)
 RIDE = re.compile(r"\b(rides?|riding|rode|lesson|jump\w*|trail|driv\w+|bareback|trainer|training)\b", re.I)
+DRIVE = re.compile(r"\bdriv\w+", re.I)
 WITH = re.compile(r"\bwith\s+([A-Z][\w.]+)")
 
 
@@ -132,7 +151,8 @@ FILLS = [
     (re.compile(r"\b(poles?|cavaletti)\b", re.I), [r"\bpoles?\b"]),
     (re.compile(r"\blesson\b", re.I), [r"\blesson\b"]),
     (re.compile(r"\b(training|trainer)\b", re.I), [r"\btrain"]),
-    (re.compile(r"\b(driv\w+|trail|fun|bareback)\b", re.I), [r"\bfun\b", r"\bpractice\b"]),
+    (DRIVE, [r"\bdriv"]),            # never a fun or practice ride: with no Driving goal it's an extra
+    (re.compile(r"\b(trail|fun|bareback)\b", re.I), [r"\bfun\b", r"\bpractice\b"]),
     (RIDE, [r"\bpractice\b", r"\bfun\b"]),
 ]
 # Body and other work: the log's words -> a goal named the same thing.
@@ -176,6 +196,30 @@ def _log_entries(ws, we):
     return live, out
 
 
+MINUTES = (5, 10, 15, 20, 30, 45, 60, 90, 120)
+# The Training Log's Area and Pads choices. training_log.py keeps these the same as ClickUp,
+# so a pad added there shows up here by itself; this is only what they were on 2026-12-30.
+CHOICES = {"area": ["Poll", "Neck", "Back", "Stifle", "Hock", "Hoof", "Other"], "pads": ["Physio pad", "Hard", "Soft"]}
+
+
+def _mins(m):
+    return m if m in MINUTES else None
+
+
+def _spec(xs):
+    return ", ".join(x for x in dict.fromkeys(CHOICES["area"] + CHOICES["pads"]) if x in (xs or [])) or None
+
+
+def detail_of(row):
+    """"20 min, neck, back": what the chips said."""
+    got = [x.lower() for x in (row["spec"] or "").split(", ") if x]
+    return ", ".join(([f"{row['mins']} min"] if row["mins"] else []) + got) or None
+
+
+def _chips(row):
+    return {"mins": row["mins"], "spec": [x for x in (row["spec"] or "").split(", ") if x], "detail": detail_of(row)}
+
+
 def _today_box_walks(ws, we):
     """Walks ticked on "Today at the barn" (Qu's hand walk), so nobody ticks twice."""
     con = today_list._db()
@@ -194,6 +238,7 @@ def _count(goals, ticks, entries, walks):
     for t in ticks:
         if t["goal_id"] in done:
             done[t["goal_id"]].append({"day": t["day"], "tick": t["id"], "linked": t["linked"], "note": t["note"], "files": t["files"],
+                                       **_chips(t),
                                        "who": t["rider"] or (None if by_id[t["goal_id"]]["kind"] == "r" else t["who"])})
     # Walk goals: one per day, whichever place it was written down.
     for g in goals:
@@ -208,8 +253,8 @@ def _count(goals, ticks, entries, walks):
     for gid, ds in done.items():
         for x in ds:
             if "tick" in x and not x["linked"]:      # a linked tick's own entry is already left out
-                k = (x["day"], by_id[gid]["kind"])
-                covered[k] = covered.get(k, 0) + 1
+                k = (x["day"], by_id[gid]["kind"], bool(DRIVE.search(by_id[gid]["label"])))
+                covered.setdefault(k, []).append(x["who"] if k[1] == "r" else None)
     for e in entries:
         what = e["title"].split(" with ")[0]
         if e["kind"] in "bo":
@@ -221,9 +266,11 @@ def _count(goals, ticks, entries, walks):
             continue
         if has_walk and WALK.search(e["title"]) and e["kind"] in "rg":
             continue
-        k = (e["day"], e["kind"])
-        if covered.get(k):
-            covered[k] -= 1          # already ticked here that day
+        k = (e["day"], e["kind"], bool(DRIVE.search(e["title"])))
+        # Already ticked here that day, unless the entry names a different rider: that's another ride.
+        same = [w for w in covered.get(k, []) if k[1] != "r" or not w or not e["who"] or w == e["who"]]
+        if same:
+            covered[k].remove(e["who"] if e["who"] in same else same[0])
             continue
         wants = next((w for rx, w in FILLS if rx.search(e["title"])), [])
         for w in wants:
@@ -253,7 +300,14 @@ def payload():
                                                 WHERE t.undone_at IS NULL
                                                 UNION SELECT l.task_id FROM hw_log l JOIN hw_extras x ON l.src = 'extra:' || x.id
                                                 WHERE x.undone_at IS NULL""")}
-    entries = [e for e in entries if e["id"] not in own]
+    # Undone here: the entry training_log.py made is going, or gone and only still in the cache.
+    # Without this it comes back as a check nobody can take off.
+    gone = {r["task_id"] for r in con.execute("""SELECT task_id FROM hw_gone
+                                                 UNION SELECT l.task_id FROM hw_log l JOIN hw_ticks t ON l.src = 'tick:' || t.id
+                                                 WHERE l.made AND t.undone_at IS NOT NULL
+                                                 UNION SELECT l.task_id FROM hw_log l JOIN hw_extras x ON l.src = 'extra:' || x.id
+                                                 WHERE l.made AND x.undone_at IS NOT NULL""")}
+    entries = [e for e in entries if e["id"] not in own | gone]
     ticks = [dict(r) for r in con.execute("""SELECT t.*, l.task_id IS NOT NULL AS linked FROM hw_ticks t
                                              LEFT JOIN hw_log l ON l.src = 'tick:' || t.id
                                              WHERE undone_at IS NULL AND day BETWEEN ? AND ? ORDER BY t.at""",
@@ -264,15 +318,21 @@ def payload():
     state = {r["horse"]: r for r in con.execute("SELECT * FROM hw_horses")}
     horses = []
     for h in HORSES:
-        goals = [dict(r) for r in con.execute("SELECT id,label,kind,target FROM hw_goals WHERE horse=? AND active=1 ORDER BY id", (h,))]
+        goals = [dict(r) for r in con.execute("SELECT id,label,kind,target FROM hw_goals WHERE horse=? AND active=1 ORDER BY instr('rgbo', kind), id", (h,))]
         mine = [e for e in entries if e["horse"] == h]
         done, loose = _count(goals, ticks, mine, [w for w in walks if w["horse"] == h])
         for g in goals:
             g["done"] = done[g["id"]]
         s = state.get(h)
-        extras = [{"id": x["id"], "day": x["day"], "what": x["what"], "kind": x["kind"], "note": x["note"], "files": files.get(f"extra:{x['id']}", []), "who": x["rider"] or (None if x["kind"] == "r" else x["who"])}
+        extras = [{"id": x["id"], "day": x["day"], "what": x["what"], "kind": x["kind"], "note": x["note"], **_chips(x), "files": files.get(f"extra:{x['id']}", []), "who": x["rider"] or (None if x["kind"] == "r" else x["who"])}
                   for x in con.execute("SELECT * FROM hw_extras WHERE horse=? AND undone_at IS NULL AND day BETWEEN ? AND ? ORDER BY day, id",
                                        (h, ws.isoformat(), we.isoformat()))]
+        # Driving added as an extra fills an open Driving goal, so nobody is asked to drive twice.
+        for g in goals:
+            if DRIVE.search(g["label"]):
+                fill = [x for x in extras if DRIVE.search(x["what"])][:max(0, g["target"] - len(g["done"]))]
+                g["done"] = sorted(g["done"] + [{**x, "what": None} for x in fill], key=lambda x: x["day"])
+                extras = [x for x in extras if x not in fill]
         extras += [{**x, "kind": kind_of(x["what"])} for x in loose if kind_of(x["what"]) in "rg"]
         extras.sort(key=lambda x: x["day"])
         horses.append({
@@ -299,7 +359,7 @@ def payload():
         "SELECT id,horse,text,done_day,done_by FROM hw_picks WHERE active=1 AND (done_day IS NULL OR done_day=?) ORDER BY id", (d.isoformat(),))]
     con.close()
     return {"date": d.isoformat(), "start": ws.isoformat(), "end": we.isoformat(), "log_live": live,
-            "horses": horses, "month": months, "picks": picks, "editing": bool(approvals.PIN), "riders": RIDERS, "notes": True,
+            "horses": horses, "month": months, "picks": picks, "editing": bool(approvals.PIN), "riders": RIDERS, "choices": CHOICES, "notes": True,
             "autolog": bool(os.environ.get("CLICKUP_TOKEN")) and os.environ.get("TRAINING_AUTOLOG", "1") != "0"}
 
 
@@ -318,6 +378,9 @@ class TickBody(BaseModel):
     rider: Optional[str] = None     # who rode, when that isn't who ticked
     note: Optional[str] = None
     files: List[str] = []           # ids from note_files.py
+    mins: Optional[int] = None
+    spec: List[str] = []            # from CHOICES
+    tick: Optional[int] = None      # with on=false: which one to take back; the latest if left out
     on: bool = True
 
 
@@ -352,7 +415,7 @@ def _day(con, day):
 
 @router.post("/api/horse-week/tick")
 def tick(b: TickBody):
-    """on: one more done, today or on an earlier day this week. off: undo this goal's latest tick this week."""
+    """on: one more done, today or on an earlier day this week. off: undo one tick from this week."""
     con, made = _db(), None
     g = _row(con, "hw_goals", b.id)
     d = barn_today()
@@ -361,11 +424,12 @@ def tick(b: TickBody):
     if b.on:
         n = con.execute("SELECT COUNT(*) FROM hw_ticks WHERE goal_id=? AND undone_at IS NULL AND day>=?", (b.id, ws)).fetchone()[0]
         if n < max(1, g["target"]):
-            con.execute("INSERT INTO hw_ticks (goal_id,day,who,at,rider,note) VALUES (?,?,?,?,?,?)",
-                        (b.id, day, _who(b.who), _now(), b.rider if b.rider in RIDERS else None, _note(b.note)))
+            con.execute("INSERT INTO hw_ticks (goal_id,day,who,at,rider,note,mins,spec) VALUES (?,?,?,?,?,?,?,?)",
+                        (b.id, day, _who(b.who), _now(), b.rider if b.rider in RIDERS else None, _note(b.note), _mins(b.mins), _spec(b.spec)))
             made = con.execute("SELECT last_insert_rowid()").fetchone()[0]
     else:
-        last = con.execute("SELECT MAX(id) FROM hw_ticks WHERE goal_id=? AND undone_at IS NULL AND day>=?", (b.id, ws)).fetchone()[0]
+        last = con.execute("SELECT MAX(id) FROM hw_ticks WHERE goal_id=? AND undone_at IS NULL AND day>=? AND (? IS NULL OR id=?)",
+                           (b.id, ws, b.tick, b.tick)).fetchone()[0]
         con.execute("UPDATE hw_ticks SET undone_at=? WHERE id=?", (_now(), last))
         note_files.unlink(f"tick:{last}")
     con.commit()
@@ -384,6 +448,8 @@ class ExtraBody(BaseModel):
     rider: Optional[str] = None
     note: Optional[str] = None
     files: List[str] = []
+    mins: Optional[int] = None
+    spec: List[str] = []
     on: bool = True
 
 
@@ -401,10 +467,11 @@ def extra(b: ExtraBody):
             raise HTTPException(400, "Pick a horse and what was done")
         rider = b.rider if b.rider in RIDERS else None
         row = (b.horse, what[:1].upper() + what[1:], kind_of(what), day)
-        same = [r["rider"] for r in con.execute("SELECT rider FROM hw_extras WHERE horse=? AND what=? AND kind=? AND day=? AND undone_at IS NULL", row)]
-        if rider not in same and len(same) < 5:         # a double tap adds nothing
-            con.execute("INSERT INTO hw_extras (horse,what,kind,day,who,rider,at,note) VALUES (?,?,?,?,?,?,?,?)",
-                        (*row, _who(b.who), rider, _now(), _note(b.note)))
+        chips = (_mins(b.mins), _spec(b.spec))
+        same = [(r["rider"], r["mins"], r["spec"]) for r in con.execute("SELECT rider, mins, spec FROM hw_extras WHERE horse=? AND what=? AND kind=? AND day=? AND undone_at IS NULL", row)]
+        if (rider, *chips) not in same and len(same) < 5:         # a double tap adds nothing
+            con.execute("INSERT INTO hw_extras (horse,what,kind,day,who,rider,at,note,mins,spec) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                        (*row, _who(b.who), rider, _now(), _note(b.note), *chips))
             made = con.execute("SELECT last_insert_rowid()").fetchone()[0]
     con.commit()
     con.close()
@@ -418,6 +485,8 @@ class NoteBody(BaseModel):
     extra: Optional[int] = None
     note: Optional[str] = None      # empty takes the note off
     files: List[str] = []           # added to what's there
+    mins: Optional[int] = None      # left out: unchanged. 0: none
+    spec: Optional[List[str]] = None
 
 
 @router.post("/api/horse-week/note")
@@ -427,6 +496,10 @@ def set_note(b: NoteBody):
     con = _db()
     n = con.execute(f"UPDATE {table} SET note=? WHERE id=? AND undone_at IS NULL AND day>=?",
                     (_note(b.note), rid, week_start(barn_today()).isoformat())).rowcount
+    if n and b.mins is not None:
+        con.execute(f"UPDATE {table} SET mins=? WHERE id=?", (_mins(b.mins), rid))
+    if n and b.spec is not None:
+        con.execute(f"UPDATE {table} SET spec=? WHERE id=?", (_spec(b.spec), rid))
     con.commit()
     con.close()
     if not n:

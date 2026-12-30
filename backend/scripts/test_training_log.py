@@ -35,6 +35,13 @@ class R:
             raise RuntimeError("ClickUp said no")
 
 
+opts = lambda key, *names: {"options": [{"id": "o-" + n, key: n} for n in names]}
+FIELDS = [{"id": "f-dur", "name": "Duration", "type_config": opts("name", "5 min", "10 min", "15 min", "20 min", "30 min", "45 min")},
+          {"id": "f-area", "name": "Area", "type_config": opts("label", "Poll", "Neck", "Back", "Stifle", "Hock", "Hoof", "Other")},
+          {"id": "f-pads", "name": "Pads", "type_config": opts("label", "Physio pad", "Hard", "Soft", "Firm")},
+          {"id": L.F_TYPE, "name": "Training Type", "type_config": opts("name", "🟦 Squishy Pads")}]
+
+
 class Fake:
     """Just enough ClickUp: list, get, create, delete on one list."""
     def __init__(self):
@@ -50,6 +57,8 @@ class Fake:
     def get(self, url, params=None, timeout=None):
         if self.down:
             raise RuntimeError("offline")
+        if url.endswith("/field"):
+            return R({"fields": FIELDS})
         if "/list/" in url:
             assert url.endswith(L.LIST_ID + "/task")
             return R({"tasks": [t for t in self.tasks.values() if params["due_date_gt"] < int(t["due_date"]) < params["due_date_lt"]], "last_page": True})
@@ -59,10 +68,15 @@ class Fake:
         return r
 
     def post(self, url, json=None, timeout=None):
+        if "/field/" in url:
+            tid, fid = url.split("/task/")[1].split("/field/")
+            self.tasks[tid]["custom_fields"].append({"id": fid, "value": json["value"]})
+            return R({})
         assert url.endswith(f"/list/{L.LIST_ID}/task"), "only ever the Training Log"
         assert json["status"] == "complete"
         tid = self.put_in(json["name"], datetime.fromtimestamp(json["due_date"] / 1000, W.BARN_TZ).date().isoformat())
-        self.tasks[tid].update(text_content=json["markdown_content"], markdown_description=json["markdown_content"], sent=json)
+        self.tasks[tid].update(text_content=json["markdown_content"], markdown_description=json["markdown_content"], sent=json,
+                               custom_fields=list(json["custom_fields"]))
         return R({"id": tid})
 
     def put(self, url, json=None, timeout=None):
@@ -73,6 +87,10 @@ class Fake:
         return R(t)
 
     def delete(self, url, timeout=None):
+        if "/field/" in url:
+            t, fid = self.tasks[url.split("/task/")[1].split("/")[0]], url.rsplit("/", 1)[1]
+            t["custom_fields"] = [f for f in t["custom_fields"] if f["id"] != fid]
+            return R({})
         del self.tasks[url.rsplit("/", 1)[1]]
         return R({})
 
@@ -167,13 +185,13 @@ W.tick(W.TickBody(id=gid("Linka", "Poles"), on=False))
 sync()
 assert "Linka: Poles" in names()
 
-# body work: no rider, "targeted" goes in the text; pads have no type of their own
+# body work: no rider, "targeted" goes in the text; pads get the Squishy Pads type
 W.tick(W.TickBody(id=gid("Mickey", "Targeted red light"), who="Sydney"))
 W.tick(W.TickBody(id=gid("Mickey", "Squishy pads"), who="Sydney"))
 sync()
 m = {t["name"]: t["sent"] for t in cu.tasks.values() if t["name"].startswith("Mickey")}
 assert set(m) == {"Mickey: Red light", "Mickey: Squishy pads"} and "Targeted red light." in m["Mickey: Red light"]["markdown_content"]
-assert [x["id"] for x in m["Mickey: Squishy pads"]["custom_fields"]] == [L.F_ANIMAL]
+assert [x["id"] for x in m["Mickey: Squishy pads"]["custom_fields"]] == [L.F_ANIMAL, L.F_TYPE]
 
 # a note said with the tick is in the entry from the start
 W.tick(W.TickBody(id=gid("Ratatouille", "Practice ride"), who="Sydney", rider="Sydney", note="  Tripped\n a lot ", day="2026-12-21"))
@@ -254,4 +272,65 @@ con.commit()
 con.close()
 assert sync() == {"written": 0, "linked": 1, "removed": 0}
 assert not L.on(), "no token, no writing"
+
+# Avelin's stuck Bemer (Dec 29): undone after it was logged, it must not come back from the History cache as a locked check
+history()
+bem = gid("Dahlia", "Bemer")
+W.tick(W.TickBody(id=bem, who="Maddie", mins=20, spec=["Neck", "Back", "nonsense"], note="Loved it"))
+sync()
+new = next(t for t in cu.tasks.values() if t["name"] == "Dahlia: Bemer")
+assert new["sent"]["markdown_content"].startswith("20 min, neck, back. Loved it\n\n")
+vals = lambda t: {f["id"]: f["value"] for f in t["custom_fields"] if f["id"].startswith("f-")}
+assert vals(new) == {"f-dur": "o-20 min", "f-area": ["o-Neck", "o-Back"]}
+history()
+d = next(g for g in row("Dahlia")["goals"] if g["id"] == bem)["done"]
+assert len(d) == 1 and (d[0]["who"], d[0]["detail"]) == ("Maddie", "20 min, neck, back")
+# minutes corrected later reach the note and the Duration field; a note sent without chips leaves them alone
+W.set_note(W.NoteBody(tick=d[0]["tick"], note="Loved it", mins=30, spec=["Hock"]))
+sync()
+assert vals(new) == {"f-dur": "o-30 min", "f-area": ["o-Hock"]} and new["text_content"].startswith("30 min, hock. Loved it\n\n")
+W.set_note(W.NoteBody(tick=d[0]["tick"], note="Sleepy"))
+sync()
+assert new["text_content"].startswith("30 min, hock. Sleepy\n\n") and sync() == {"written": 0, "linked": 0, "removed": 0}
+W.tick(W.TickBody(id=bem, on=False, tick=d[0]["tick"]))
+history()
+assert "Bemer" not in tally("Dahlia"), "gone straight away, before ClickUp catches up"
+stale = dict(H.HISTORY.by_task)
+assert sync()["removed"] == 1 and new["id"] not in H.HISTORY.by_task
+H.HISTORY.by_task = stale               # a refresh that started earlier puts it back
+assert "Bemer" not in tally("Dahlia")
+history()
+
+
+# the circle that's tapped is the one that comes off
+red = gid("Hugo", "Targeted red light")
+W.tick(W.TickBody(id=red, who="Sydney", day="2026-12-21")); W.tick(W.TickBody(id=red, who="Clara"))
+first = next(g for g in row("Hugo")["goals"] if g["id"] == red)["done"][0]
+W.tick(W.TickBody(id=red, on=False, tick=first["tick"]))
+assert [x["who"] for x in next(g for g in row("Hugo")["goals"] if g["id"] == red)["done"]] == ["Clara"]
+
+# driving is its own entry, even beside the same rider's ride that day
+cu.put_in("Hugo: Practice ride with Pat", "2026-12-23")
+W.tick(W.TickBody(id=gid("Hugo", "Driving"), who="Pat", rider="Pat", mins=45))
+sync()
+t = next(t for t in cu.tasks.values() if t["name"] == "Hugo: Driving with Pat")
+f = {x["id"]: x["value"] for x in t["sent"]["custom_fields"]}
+assert f[L.F_TYPE] == "8ead01f3-f48e-48d5-815f-3478851aaf31" and f["f-dur"] == "o-45 min"
+# two red lights on different spots the same day are two sessions; a double tap is one
+for spot in ("Neck", "Neck", "Hoof"):
+    W.extra(W.ExtraBody(horse="Tammy", what="Red light", who="Clara", mins=10, spec=[spot], day="2026-12-22"))
+assert [x["detail"] for x in row("Tammy")["extras"] if x["what"] == "Red light"] == ["10 min, neck", "10 min, hoof"]
+# a pad or area added in ClickUp is offered on the site by itself
+assert W.payload()["choices"]["pads"] == ["Physio pad", "Hard", "Soft", "Firm"] and "Other" in W.payload()["choices"]["area"]
+# pads get their own type and field; a choice ClickUp doesn't have is only in the text
+W.extra(W.ExtraBody(horse="Ulyssa", what="Squishy pads", who="Clara", mins=60, spec=["Firm"], day="2026-12-22"))
+sync()
+t = next(t for t in cu.tasks.values() if t["name"] == "Ulyssa: Squishy pads")
+assert vals(t) == {"f-pads": ["o-Firm"]} and {"id": L.F_TYPE, "value": "o-🟦 Squishy Pads"} in t["custom_fields"]
+assert t["text_content"].startswith("60 min, firm")
+# an entry the barn board made: empty fields are filled, filled ones left alone
+tid = cu.put_in("Ulyssa: PEMF", "2026-12-22")
+cu.tasks[tid]["custom_fields"] = [{"id": "f-dur", "value": "o-15 min"}]
+W.extra(W.ExtraBody(horse="Ulyssa", what="PEMF", who="Clara", mins=30, spec=["Back"], day="2026-12-22"))
+assert sync()["linked"] == 1 and vals(cu.tasks[tid]) == {"f-dur": "o-15 min", "f-area": ["o-Back"]}
 print("training log: all good")

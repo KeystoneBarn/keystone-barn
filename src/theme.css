@@ -139,7 +139,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   max-width: 1080px; margin: 0 auto;
 }
 @media (min-width: 720px) { .nav-chips { grid-template-columns: repeat(9, 1fr); } }
-/* Phones: ten tabs in two compact rows so the sticky bar doesn't eat the screen. */
+.nav-chip.nav-more { display: none; }
+/* Phones: one row, the four most used and More; More opens the rest underneath. */
 @media (max-width: 719px) {
   .nav { padding: 6px 8px; transition: transform 0.22s ease; }
   .nav[data-hidden="1"] { transform: translateY(-105%); }   /* slides away on scroll down, back on scroll up */
@@ -148,6 +149,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .nav-chip-icon { font-size: 16px; }
   .nav-chip-label { font-size: 9px; letter-spacing: 0.02em; }
   .nav-chip-count { display: none; }
+  .nav[data-more="0"] .nav-chip[data-main="0"] { display: none; }
+  .nav-chip.nav-more { display: flex; }
+  .nav-chip[data-main="1"], .nav-more { order: -1; }   /* the row stays put when the rest opens under it */
 }
 .nav-chip {
   display: flex; flex-direction: column; align-items: center; gap: 2px;

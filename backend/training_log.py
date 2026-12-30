@@ -16,6 +16,9 @@ How it stays clean:
 * The log is read before anything is written. If the session is already there,
   the tick is linked to it instead. If the log can't be read, nothing is written.
 * The rider is only filled in when someone said who rode; who ticked is in the text.
+* Minutes, areas and pads tapped on the site fill the log's Duration, Area and Pads fields,
+  so time by type of work can be added up later, and go in front of the note for reading.
+  Choices are matched by name in ClickUp (_choices); one that isn't there is only in the text.
 * A note on a tick goes at the top of its entry. Added or changed later, only the
   note changes; everything else in the entry stays as it is. Its photos, videos and
   PDFs (note_files.py) are attached to the entry.
@@ -81,7 +84,7 @@ SORTS = [
     (r"squish|balance pad|sure ?foot", "pads", None),
     (r"\blesson\b", "lesson", "3360c35a-45c1-4e2b-adac-16ad6a313aae"),
     (r"\btrain(ing|er)\b", "training", "3ec96de4-200c-437d-8bd5-9b8bcbae64e1"),
-    (r"\bdriv", "ride", "8ead01f3-f48e-48d5-815f-3478851aaf31"),
+    (r"\bdriv", "drive", "8ead01f3-f48e-48d5-815f-3478851aaf31"),
     (r"\btrail\b", "ride", "50ad9618-1e2f-4862-b24b-12e3290fa653"),
     (r"\bchiro", "chiro", "a7eeeafb-7606-49e8-a301-7f3393e152d9"),
     (r"\bturn ?out", "turnout", "dcce5d8d-2574-40a6-9e02-c043b98523c5"),
@@ -125,18 +128,23 @@ def wanted(con):
     first = max(START, (barn_today() - timedelta(days=DAYS_BACK)).isoformat())
     out = {}
 
-    def add(src, horse, day, at, label, kind, rider, who, detail=None, note=None):
+    def add(src, horse, day, at, label, kind, rider, who, detail=None, note=None, row=None):
+        chips = None
+        if row and (row["mins"] or row["spec"]):
+            chips = json.dumps({"mins": row["mins"], "spec": [x for x in (row["spec"] or "").split(", ") if x],
+                                "field": "pads" if sort_of(label)[0] == "pads" else "area"})
+            note = ". ".join(x for x in (W.detail_of(row), note) if x)
         sort, option = sort_of(label)
         if horse in ANIMALS and (sort or src.startswith("extra")):
             out[src] = {"src": src, "horse": horse, "day": day, "at": at, "sort": _same_as(label), "option": option, "kind": kind,
-                        "title": _title(label, rider, kind), "rider": rider, "who": who, "detail": detail, "note": note}
+                        "title": _title(label, rider, kind), "rider": rider, "who": who, "detail": detail, "note": note, "chips": chips}
 
     for r in con.execute("""SELECT t.*, g.horse, g.label, g.kind FROM hw_ticks t JOIN hw_goals g ON g.id = t.goal_id
                             WHERE t.undone_at IS NULL AND t.day >= ? ORDER BY t.id""", (first,)):
         add(f"tick:{r['id']}", r["horse"], r["day"], r["at"], r["label"], r["kind"], r["rider"], r["who"],
-            r["label"] if re.match("targeted", r["label"], re.I) else None, r["note"])
+            r["label"] if re.match("targeted", r["label"], re.I) else None, r["note"], r)
     for r in con.execute("SELECT * FROM hw_extras WHERE undone_at IS NULL AND day >= ? ORDER BY id", (first,)):
-        add(f"extra:{r['id']}", r["horse"], r["day"], r["at"], r["what"], r["kind"], r["rider"], r["who"], note=r["note"])
+        add(f"extra:{r['id']}", r["horse"], r["day"], r["at"], r["what"], r["kind"], r["rider"], r["who"], note=r["note"], row=r)
     for r in con.execute("""SELECT t.*, m.title FROM hw_month_ticks t JOIN hw_month m ON m.id = t.month_id
                             WHERE t.undone_at IS NULL ORDER BY t.id"""):
         day = _barn_day(r["at"])
@@ -224,6 +232,10 @@ def _create(session, w):
         fields.append({"id": F_TYPE, "value": w["option"]})
     if w["rider"] in RIDERS:
         fields.append({"id": F_RIDER, "value": RIDERS[w["rider"]]})
+    if w["sort"] == "pads" and "training type" in _choices(session):
+        fields += [{"id": F_TYPE, "value": v} for k, v in _choices(session)["training type"][1].items() if "squishy" in k]
+    if w["chips"]:
+        fields += [{"id": f, "value": v} for f, v in _chip_fields(session, json.loads(w["chips"])) if v]
     r = session.post(f"{BASE}/list/{LIST_ID}/task", timeout=HTTP_TIMEOUT, json={
         "name": f"{w['horse']}: {w['title']}", "status": tasks_live._statuses(session, LIST_ID)[1],
         "due_date": tasks_live._day_ms(d), "due_date_time": False,
@@ -253,17 +265,79 @@ def _put_note(session, task_id, old, new):
     return int(r.json().get("date_updated") or 0) or None
 
 
-def _remove(session, task_id, seen=None):
-    """Trash an entry this module made, unless someone has worked on it since."""
+_fields = {"at": 0.0, "got": {}}
+
+
+def _choices(session):
+    """{field name: (id, {option name: option id})} for the log's pick-from-a-list fields."""
+    if time.time() - _fields["at"] > 600:
+        r = session.get(f"{BASE}/list/{LIST_ID}/field", timeout=HTTP_TIMEOUT)
+        r.raise_for_status()                # can't be read: the whole round waits, so no time is lost
+        _fields.update(at=time.time(), got={
+            f["name"].strip().lower(): (f["id"], {(o.get("name") or o.get("label") or "").strip().lower(): o["id"]
+                                                  for o in (f.get("type_config") or {}).get("options") or []})
+            for f in r.json()["fields"]})
+        for f in r.json()["fields"]:
+            name = f["name"].strip().lower()
+            shown = [o["label"].strip() for o in (f.get("type_config") or {}).get("options") or [] if o.get("label") and "," not in o["label"]]
+            if name in W.CHOICES and shown:
+                W.CHOICES[name] = shown         # the site offers what ClickUp has
+    return _fields["got"]
+
+
+def _chip_fields(session, chips):
+    """[(field id, value or None)] for {"mins", "spec"}."""
+    got, out = _choices(session), []
+    for name, picked, many in (("duration", [f"{chips['mins']} min"] if chips["mins"] else [], False),
+                               *((n, chips["spec"] if chips["field"] == n else [], True) for n in ("area", "pads"))):
+        if name in got:
+            fid, options = got[name]
+            ids = [options[x.lower()] for x in picked if x.lower() in options]
+            out.append((fid, (ids if many else ids[0]) if ids else None))
+    return out
+
+
+def _put_chips(session, task_id, old, new, blank_only):
+    """Taps changed after the entry was written. An entry the site didn't make only gets its empty fields filled."""
+    none = {"mins": None, "spec": [], "field": "area"}
+    had = dict(_chip_fields(session, json.loads(old) if old else none))
+    want = {f: v for f, v in _chip_fields(session, json.loads(new) if new else none) if v != had[f]}
+    if not want:
+        return
     r = session.get(f"{BASE}/task/{task_id}", timeout=HTTP_TIMEOUT)
     if r.status_code == 404:
         return
     r.raise_for_status()
+    full = {f["id"] for f in r.json().get("custom_fields") or [] if f.get("value") not in (None, "", [])}
+    for fid, value in want.items():
+        url = f"{BASE}/task/{task_id}/field/{fid}"
+        if fid in full:
+            if blank_only:
+                continue
+            session.delete(url, timeout=HTTP_TIMEOUT).raise_for_status()
+        if value:
+            session.post(url, timeout=HTTP_TIMEOUT, json={"value": value}).raise_for_status()
+
+
+def _remove(session, task_id, seen=None):
+    """Trash an entry this module made, unless someone has worked on it since. True if it's gone."""
+    r = session.get(f"{BASE}/task/{task_id}", timeout=HTTP_TIMEOUT)
+    if r.status_code == 404:
+        return True
+    r.raise_for_status()
     t = r.json()
     if int(t.get("date_updated") or 0) - max(int(t.get("date_created") or 0), seen or 0) > 60_000:
         log.info("training log: %s was edited, left alone after its tick was undone", task_id)
-        return
+        return False
     session.delete(f"{BASE}/task/{task_id}", timeout=HTTP_TIMEOUT).raise_for_status()
+    return True
+
+
+def _forget(con, task_id):
+    """A deleted entry leaves the site now, not when History next reads everything (hours later)."""
+    con.execute("INSERT OR IGNORE INTO hw_gone VALUES (?,?)", (task_id, _now()))
+    import history_live
+    history_live.HISTORY.drop(task_id)
 
 
 _seen = {}
@@ -286,7 +360,8 @@ def sync_once(session=None, now=None):
         for l in gone:
             shared = con.execute("SELECT 1 FROM hw_log WHERE task_id=? AND src<>?", (l["task_id"], l["src"])).fetchone()
             if l["made"] and not shared:
-                _remove(session, l["task_id"], l["seen"])
+                if _remove(session, l["task_id"], l["seen"]):
+                    _forget(con, l["task_id"])
                 did["removed"] += 1
             elif l["made"]:
                 con.execute("UPDATE hw_log SET made=1 WHERE task_id=?", (l["task_id"],))
@@ -301,12 +376,15 @@ def sync_once(session=None, now=None):
                     tid, made = _create(session, w), 1
                     entries.append({"id": tid, "horse": w["horse"], "day": w["day"], "title": w["title"], "sort": w["sort"], "text": ""})
                 taken.add(tid)
-                con.execute("INSERT INTO hw_log (src,task_id,made,at,noted) VALUES (?,?,?,?,?)", (w["src"], tid, made, _now(), w["note"] if made else None))
+                con.execute("INSERT INTO hw_log (src,task_id,made,at,noted,chips) VALUES (?,?,?,?,?,?)",
+                            (w["src"], tid, made, _now(), *((w["note"], w["chips"]) if made else (None, None))))
                 con.commit()
                 did["written" if made else "linked"] += 1
         for w, l in _stale_notes(want, {r["src"]: dict(r) for r in con.execute("SELECT * FROM hw_log")}):
+            if l["chips"] != w["chips"]:
+                _put_chips(session, l["task_id"], l["chips"], w["chips"], blank_only=not l["made"])
             seen = _put_note(session, l["task_id"], l["noted"], w["note"])
-            con.execute("UPDATE hw_log SET noted=? WHERE src=?", (w["note"], w["src"]))
+            con.execute("UPDATE hw_log SET noted=?, chips=? WHERE src=?", (w["note"], w["chips"], w["src"]))
             if seen:
                 con.execute("UPDATE hw_log SET seen=? WHERE task_id=?", (seen, l["task_id"]))
             con.commit()
@@ -349,9 +427,15 @@ def _undone(con, src):
 
 
 def _loop():
-    time.sleep(90)
+    time.sleep(20)
+    try:
+        _choices(_session())
+    except Exception as exc:
+        log.warning("area and pad choices not read yet: %s", exc)
+    time.sleep(70)
     while True:
         try:
+            _choices(_session())
             did = sync_once()
             if any(did.values()):
                 log.info("training log: %s", did)

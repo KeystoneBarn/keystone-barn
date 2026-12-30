@@ -91,9 +91,6 @@
 .hw-editor .td-form-row .td-primary { flex: none; min-height: 46px; }
 @media (max-width: 480px) { .hw-editor .td-form-row select { flex: 1 1 100%; } }
 .hw-bodyleft { color: #2560a8; font-weight: 600; }
-.hw-days { display: flex; align-items: center; gap: 4px; margin: 8px 0 10px; font-size: 13px; line-height: 1.15; color: #5e594d; }
-.hw-days button { flex: 1 1 auto; max-width: 64px; min-height: 38px; min-width: 0; padding: 0 3px; border-radius: 10px; border: 1.5px solid #a39a80; background: #fff; font-size: 15px; color: #33302a; }
-.hw-days button[data-on="1"] { background: #5B6236; border-color: #5B6236; color: #fff; }
 .hw-rider h3 { margin: 0; font-family: "Archivo", sans-serif; font-weight: 800; font-size: 20px; color: #3d4224; }
 .hw-rider .td-link { margin-top: 14px; }
 .hw-extras { border-top: 1px dashed #ddd3bd; padding: 9px 0 4px; font-size: 15px; color: #5e594d; }
@@ -104,10 +101,20 @@
 .hw-add { width: 100%; min-height: 46px; margin: 8px 0 10px; border-radius: 10px; border: 1.5px dashed #5B6236; background: transparent; font-size: 16px; color: #3d4224; }
 .hw-rider .hw-opts button[data-k="r"] { color: #b82f26; border-color: #b82f26; } .hw-rider .hw-opts button[data-k="g"] { color: #2f7a2b; border-color: #2f7a2b; }
 .hw-rider .hw-opts button[data-k="b"] { color: #2560a8; border-color: #2560a8; } .hw-rider .hw-opts button[data-k="o"] { color: #6a5a3c; border-color: #6a5a3c; }
-.hw-notefield { display: block; font-weight: 600; font-size: 16px; margin: 10px 0; } .hw-notefield span { font-weight: 400; color: #6d675a; font-size: 14px; }
-.hw-notefield textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 10px; border: 1.5px solid #a59f8a; border-radius: 10px; font-family: inherit; font-size: 16px; font-weight: 400; line-height: 1.4; background: #fff; }
 .hw-ask { margin: 12px 0 8px; font-size: 16px; }
 .hw-instead { min-height: 44px; align-self: flex-start; } .hw-didlist { margin-top: 12px; }
+.hw-goal { flex-wrap: wrap; } .hw-goal > div:first-child { flex-basis: 0; }
+.hw-lockmsg { flex: 0 0 100%; margin: 0 0 4px; font-size: 14px; line-height: 1.35; color: #8a3a0a; }
+/* the logging pop-up: label on the left, chips that share the row, so nothing wraps on a phone */
+.hw-log .hw-loghead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.hw-x { width: 44px; height: 44px; margin: -8px -8px -8px 0; border: 0; background: none; font-size: 20px; color: #5e594d; }
+.hw-chiprow { margin-top: 10px; } .hw-chiprow > b { display: block; font: 700 14px "Archivo Narrow", sans-serif; color: #5e594d; }
+.hw-chiprow .hw-opts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 4px; gap: 6px; }
+.hw-chiprow .hw-opts button { min-width: 0; padding: 0 2px; }   /* always one row, even seven days on a Saturday */
+.hw-chiprow .hw-opts[data-wrap="1"] { display: flex; } .hw-chiprow .hw-opts[data-wrap="1"] button { padding: 0 14px; }   /* pad names are longer and more may be added */
+.hw-log .hw-lognote { display: block; box-sizing: border-box; margin: 14px 0 8px; padding: 10px; border: 1.5px solid #a59f8a; border-radius: 10px; font: 400 16px/1.4 "Source Sans 3", sans-serif; background: #fff; }
+.hw-logfoot { display: flex; gap: 10px; margin-top: 14px; } .hw-logfoot .td-primary { flex: 1; min-height: 48px; }
+.hw-off { min-height: 48px; padding: 0 16px; border-radius: 10px; border: 1.5px solid #b82f26; background: #fff; font-size: 16px; color: #b82f26; }
 /* sized like Meghann's fuel tracker: 45px rows, 36px circles, one small line */
 .hw-goal { min-height: 36px; gap: 8px; padding: 4px 0; }
 .hw-goal > div:first-child { flex: 1; } .hw-goal .hw-pips { flex: none; flex-wrap: nowrap; gap: 6px; }
@@ -130,5 +137,8 @@
   .hw-months > :nth-child(-n+2) { border-top: 0; padding-top: 4px; }
   .hw-chips button { flex: 0 1 auto; padding: 0 11px; }
   .hw-add { width: auto; padding: 0 22px; }
-  .hw-days button { flex: 0 1 64px; }
+}
+@media (max-width: 420px) {
+  .hw-tabs button { font-size: 15px; padding-left: 3px; padding-right: 3px; }
+  .hw-chiprow .hw-opts { gap: 4px; } .hw-chiprow .hw-opts button { font-size: 15px; }
 }

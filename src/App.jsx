@@ -50,15 +50,17 @@ import Pets from "./Pets";
 
 // Tab badges are counted from the same live data each tab shows, so they
 // can't drift from what's on the tab.
+// Phones show the "main" ones in one row plus More, which opens the rest: every
+// tab is two taps away at most and the menu never fills the screen. Wide screens show all.
 const buildTabs = ({ products, herd, tack, experiments }) => [
-  { id: "week", label: "Horses' Week", icon: "🗓️" },
+  { id: "week", main: true, label: "Horses' Week", icon: "🗓️" },
   { id: "visits", label: "Visits", icon: "📋" },
-  { id: "history", label: "History", icon: "📖" },
-  { id: "blankets", label: "Blankets", icon: "🧥" },
+  { id: "history", main: true, label: "History", icon: "📖" },
+  { id: "blankets", main: true, label: "Blankets", icon: "🧥" },
   { id: "experiments", label: "Experiments", count: experiments, icon: "🧪" },
   { id: "care", label: "Care", icon: "🩺" },
   { id: "horses", label: "Horses", count: herd, icon: "🐎" },
-  { id: "buckets", label: "Feed Buckets", count: herd, icon: "🪣" },
+  { id: "buckets", main: true, label: "Feed Buckets", count: herd, icon: "🪣" },
   { id: "paddocks", label: "Paddocks", count: herd, icon: "📍" },
   { id: "tack", label: "Tack Board", count: tack, icon: <img className="nav-chip-img" src={saddleIcon} alt="" /> },
   { id: "equipment", label: "Equipment", icon: "🚜" },
@@ -135,6 +137,7 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
   const navHidden = useNavHidden();
+  const [more, setMore] = useState(false);
   const [therapy, setTherapy] = useState("redlight");
   const [query, setQuery] = useState("");
   const [cats, setCats] = useState([]);
@@ -173,20 +176,25 @@ export default function App() {
         </div>
       </header>
 
-      <nav className="nav" data-hidden={navHidden ? "1" : "0"}>
+      <nav className="nav" data-hidden={navHidden && !more ? "1" : "0"} data-more={more ? "1" : "0"}>
         <div className="nav-chips">
           {TABS.map((t) => (
             <button
               key={t.id}
               className="nav-chip"
               data-on={tab === t.id ? "1" : "0"}
-              onClick={() => setTab(t.id)}
+              data-main={t.main ? "1" : "0"}
+              onClick={() => { setTab(t.id); setMore(false); }}
             >
               <span className="nav-chip-icon">{t.icon}</span>
               <span className="nav-chip-label">{t.label}</span>
               {t.count != null && <span className="nav-chip-count">{t.count}</span>}
             </button>
           ))}
+          <button className="nav-chip nav-more" data-on={TABS.some((t) => t.id === tab && !t.main) ? "1" : "0"} aria-expanded={more} onClick={() => setMore(!more)}>
+            <span className="nav-chip-icon" aria-hidden="true">{more ? "✕" : "☰"}</span>
+            <span className="nav-chip-label">{more ? "Close" : "More"}</span>
+          </button>
         </div>
       </nav>
 
