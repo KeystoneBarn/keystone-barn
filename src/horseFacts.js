@@ -16,6 +16,8 @@ export const short = (v) => {
 export const colorOf = (v) => cap(COLORS.exec(plain(v))?.[0]) || short(v);
 /** "17.2h", "14.1 hh (measured Oct 2026)", "15 hands" -> "17.2 hands" */
 export const heightOf = (v) => { const m = /\b(1[0-9](?:\.[0-3])?)\s*(?:hh|h|hands?)\b/i.exec(plain(v)) || /^\s*(1[0-9](?:\.[0-3])?)(?![\d.])/.exec(plain(v)); return m && `${m[1]} hands`; };
+/** Profile "Clip" line: "Irish clip (Meghann, Dec 29 ...)" -> "Irish clip". Null if not clipped. */
+export const clipOf = (v) => { const s = short(v); return s && !/^(?:no|not|never|unclipped|grown (?:out|back))\b/i.test(s) ? s : null; };
 export const registeredName = (v) => { const s = plain(v).split(/\s+\(/)[0].trim(); return UNSET.test(s) ? null : s || null; };
 
 /** "2015-05-20" -> "11 yrs, born May 20, 2015" */

@@ -9,6 +9,7 @@
 import { useEffect, useState } from "react";
 import "./blankets.css";
 import { HORSE_COLOR } from "./data";
+import { clipOf } from "./horseFacts";
 import { useTack } from "./useTack";
 import { GUIDELINES, blanketsFor, feelsLike, isIndoorQuilt, isWet, lineup, rangeOf, weightLabel, windChill } from "./blanketConfig";
 
@@ -90,12 +91,22 @@ function feelsText(weather) {
 
 const WHY = { clipped: "clipped", delicate: "watch in the cold", watch: "check on her in the cold" };
 
+// "✂️ Clipped: Avelin (very high trace clip), DeNozzo (Irish clip)", from the
+// "Clip" line in each profile. Every clipped horse, blanketed tonight or not.
+function clippedText(horses) {
+  const list = Object.entries(horses || {}).map(([h, d]) => [h, clipOf(d?.profile?.Clip)]).filter(([, c]) => c)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([h, c]) => { const how = c.replace(/\s*\bclipped$/i, ""); return how ? `${h} (${/^Irish\b/.test(how) ? how : how[0].toLowerCase() + how.slice(1)})` : h; });
+  return list.length ? `✂️ Clipped: ${list.join(", ")}` : null;
+}
+
 export function BlanketAlert({ onOpen }) {
   const { blankets } = useTack();
   const weather = useWeather();
   const horses = useHorses();
   if (!horses) return null;
   const { t, blanket, check } = lineup(horses, blankets, weather);
+  const clipped = clippedText(horses);
   if (t == null && blanket.length) {
     return (
       <button className="bl-alert" onClick={onOpen}>
@@ -103,6 +114,7 @@ export function BlanketAlert({ onOpen }) {
         <span className="bl-alert-body">
           <strong>Blankets: check manually</strong>
           <span className="bl-alert-sub">Tonight's weather isn't posted. Look at the conditions for {blanket.map((r) => r.horse).join(", ")}.</span>
+          {clipped && <span className="bl-alert-sub">{clipped}</span>}
         </span>
         <span className="bl-alert-go">See lineup →</span>
       </button>
@@ -128,6 +140,7 @@ export function BlanketAlert({ onOpen }) {
         {check.length > 0 && (
           <span className="bl-alert-sub">Check on: {check.map((c) => c.horse).join(", ")}</span>
         )}
+        {clipped && <span className="bl-alert-sub">{clipped}</span>}
       </span>
       <span className="bl-alert-go">See lineup →</span>
     </button>

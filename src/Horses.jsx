@@ -17,7 +17,7 @@ import { useFeedBuckets } from "./useFeedBuckets";
 import { CareSection } from "./Care";
 import { useTack } from "./useTack";
 import { BlanketList } from "./Blankets";
-import { ageAndBirth, colorOf, diagnoses, heightOf, registeredName, short } from "./horseFacts";
+import { ageAndBirth, clipOf, colorOf, diagnoses, heightOf, registeredName, short } from "./horseFacts";
 
 const API = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.DEV)
   ? "http://localhost:8000"
@@ -128,6 +128,7 @@ function StallCard({ name, data, bucket, locations, board }) {
   const eyebrow = [short(prof.Sex), short(prof.Breed), colorOf(prof.Color), heightOf(prof.Height), ageAndBirth(prof.DOB),
     BUCKET_SIZE[name] ? `${BUCKET_SIZE[name]} bucket` : null].filter(Boolean);
   const conditions = diagnoses(prof.Conditions);
+  const clip = clipOf(prof.Clip);
   const regName = registeredName(prof["Registered Name"]);
   const longNote = (prof.Note || "").length > 80;
 
@@ -199,6 +200,12 @@ function StallCard({ name, data, bucket, locations, board }) {
               <div className="hx-k">Hay</div>
               <div className="hx-v">{prof.Hay || "Free choice, 2% BW"}</div>
               {lb && <div className="hx-s">≈ {hayFor(name, { [name]: lb }).daily} lb/day</div>}
+            </div>
+          )}
+          {clip && (
+            <div>
+              <div className="hx-k">✂️ Clip</div>
+              <div className="hx-v">{clip}</div>
             </div>
           )}
           {blankets.length > 0 && (
