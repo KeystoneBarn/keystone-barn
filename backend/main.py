@@ -30,6 +30,7 @@ import tack_live
 import equipment_live
 import pets_live
 import training_log
+import board_log
 import contacts_live
 import care_live
 import tasks_live
@@ -72,7 +73,7 @@ def _start_clickup_feed():
                 horses_live.start, care_live.start, vet_live.start, appointments_live.start,
                 tack_live.start, protocols_live.start, contacts_live.start,
                 experiments_live.start, medical_live.start, history_live.start,
-                equipment_live.start, training_log.start, pets_live.start]
+                equipment_live.start, training_log.start, pets_live.start, board_log.start]
 
     def run():
         for i, start in enumerate(starters):
