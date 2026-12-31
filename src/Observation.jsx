@@ -5,6 +5,10 @@
   straight in, as a new entry or as news on one that's still open.
   Saved by backend/barn_notes.py.
 
+  "+ In heat" on a mare is the same pop-up with signs to tap (heat). It's saved as an
+  ordinary observation that starts "In heat" or "Maybe in heat", so History and the
+  Health Log need nothing new.
+
   DayPick is shared with the notes box on the History tab.
 */
 import { useState } from "react";
@@ -36,9 +40,16 @@ const savedPin = () => { try { return sessionStorage.getItem(PIN_KEY) || ""; } c
 const keepPin = (p) => { try { if (p) sessionStorage.setItem(PIN_KEY, p); else sessionStorage.removeItem(PIN_KEY); } catch { /* private mode */ } };
 const answer = async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(d.detail || "It didn't save. Try again."), { status: r.status }); return d; };
 
-export default function Observation({ horse, me, onClose, onSaved }) {
+export const MARES = ["Dahlia", "Avelin", "Mickey", "Tammy", "Ulyssa", "Linka"];
+const SIGNS = ["Peeing often", "Squatting", "Tail up", "Winking", "Squealing", "Kicking", "Touchy flanks", "Hanging by a gelding"];
+const heatText = (sure, signs, note) => [sure ? "In heat." : "Maybe in heat.",
+  signs.length && `Signs: ${SIGNS.filter((s) => signs.includes(s)).join(", ").toLowerCase()}.`, note.trim()].filter(Boolean).join(" ");
+
+export default function Observation({ horse, me, heat, onClose, onSaved }) {
   const [day, setDay] = useState(iso());
   const [text, setText] = useState("");
+  const [sure, setSure] = useState(true);       // heat only
+  const [signs, setSigns] = useState([]);       // heat only
   const [files, setFiles] = useState([]);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -65,19 +76,29 @@ export default function Observation({ horse, me, onClose, onSaved }) {
     try {
       const d = await answer(await fetch(`${API}/api/history/notes`, {
         method: "POST", headers: { "Content-Type": "application/json", ...(pin ? { "X-Pin": pin } : {}) },
-        body: JSON.stringify({ text, author: me, day, horses: [horse], kind: "observation", files: files.map((f) => f.id), health: !!pin, add_to: (pin && addTo) || null }),
+        body: JSON.stringify({ text: heat ? heatText(sure, signs, text) : text, author: me, day, horses: [horse], kind: "observation", files: files.map((f) => f.id), health: !!pin, add_to: (pin && addTo) || null }),
       }));
       onSaved(`Saved for ${horse}, ${day === iso() ? "today" : niceDay(day)}. ` + (d.health ? "It's in the Health Log and on History."
         : pin ? "It's on History, but the Health Log didn't take it, so it waits for your OK." : "It's on History now. The Health Log copy waits for Meghann's OK."));
     } catch (e) { setErr(e instanceof TypeError ? "No connection. What you typed is still here, so try again." : e.message); setBusy(false); }
   };
   return (
-    <div className="td-editor-bg" role="dialog" aria-modal="true" aria-label={`Observation for ${horse}`} onClick={(e) => e.target === e.currentTarget && !text && !files.length && onClose()}>
+    <div className="td-editor-bg" role="dialog" aria-modal="true" aria-label={`${heat ? "In heat" : "Observation"}: ${horse}`} onClick={(e) => e.target === e.currentTarget && !text && !files.length && !signs.length && onClose()}>
       <div className="td-editor hw-rider hw-log">
-        <div className="hw-loghead"><h3>{horse}: observation</h3><button className="hw-x" aria-label="Close without saving" onClick={onClose}>✕</button></div>
+        <div className="hw-loghead"><h3>{horse}: {heat ? "in heat" : "observation"}</h3><button className="hw-x" aria-label="Close without saving" onClick={onClose}>✕</button></div>
         <div className="hw-chiprow"><b>Day it happened</b><DayPick day={day} onPick={setDay} /></div>
-        <textarea className="hw-lognote" rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} aria-label="What you saw"
-          placeholder="What you saw, heard or felt: knees popped while picking hooves..." />
+        {heat && (
+          <>
+            <div className="hw-chiprow" role="group" aria-label="How sure"><b>How sure?</b>
+              <div className="ob-days">{[[true, "In heat"], [false, "Maybe"]].map(([v, l]) => <button key={l} type="button" className="ob-chip" data-on={sure === v ? "1" : "0"} aria-pressed={sure === v} onClick={() => setSure(v)}>{l}</button>)}</div>
+            </div>
+            <div className="hw-chiprow" role="group" aria-label="Signs"><b>Signs, if any</b>
+              <div className="ob-days">{SIGNS.map((s) => <button key={s} type="button" className="ob-chip" data-on={signs.includes(s) ? "1" : "0"} aria-pressed={signs.includes(s)} onClick={() => setSigns(signs.includes(s) ? signs.filter((x) => x !== s) : [...signs, s])}>{s}</button>)}</div>
+            </div>
+          </>
+        )}
+        <textarea className="hw-lognote" rows={heat ? 1 : 3} maxLength={heat ? 1800 : 2000} value={text} onChange={(e) => setText(e.target.value)} aria-label={heat ? "Notes, optional" : "What you saw"}
+          placeholder={heat ? "Anything else, if you like..." : "What you saw, heard or felt: knees popped while picking hooves..."} />
         <AttachBar files={files} onChange={setFiles} onBusy={setAdding} />
         {me === "Meghann" && (
           <div className="hw-chiprow"><b>Health Log</b>
@@ -95,7 +116,7 @@ export default function Observation({ horse, me, onClose, onSaved }) {
             </select>
           </label>
         )}
-        <div className="hw-logfoot"><button className="td-primary" disabled={busy || adding || !text.trim()} onClick={save}>{busy ? "One moment…" : "Save"}</button></div>
+        <div className="hw-logfoot"><button className="td-primary" disabled={busy || adding || (!heat && !text.trim())} onClick={save}>{busy ? "One moment…" : "Save"}</button></div>
         {err && <p className="td-err" role="alert">{err}</p>}
         <p className="ob-from">From <Person name={me} /></p>
       </div>

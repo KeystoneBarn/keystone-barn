@@ -28,7 +28,7 @@ import { atLimit, bodyLeft, buildPlan, doneToday, easyDay, left, planned, planne
 import { Person } from "./Person";
 import { FileList } from "./Attach";
 import LogSession, { guessKind } from "./LogSession";
-import Observation from "./Observation";
+import Observation, { MARES } from "./Observation";
 import "./horseWeek.css";
 
 const API = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.DEV)
@@ -68,7 +68,7 @@ export default function HorseWeek() {
   const [noting, setNoting] = useState(null);
   const [editing, setEditing] = useState(false);
   const [planning, setPlanning] = useState(null);  // a planned day tapped: {horse, what, kind, u}
-  const [seeing, setSeeing] = useState(null);      // horse an observation is being written for
+  const [seeing, setSeeing] = useState(null);      // {horse, heat?} an observation is being written for
   const [said, setSaid] = useState("");
 
   const load = useCallback(() => {
@@ -104,7 +104,7 @@ export default function HorseWeek() {
   };
   // s: {horse, what, kind, day?, goal?} for something new; with tick or extra (its id) and edit, one already there.
   const log = (s) => (s.edit || getName() ? setLogging(s) : setAsking({ log: s }));
-  const observe = (horse) => { setSaid(""); if (getName()) setSeeing(horse); else setAsking({ see: horse }); };
+  const observe = (horse, heat) => { const see = { horse, heat }; setSaid(""); if (getName()) setSeeing(see); else setAsking({ see }); };
   const saveLog = (body) => {
     const s = logging;
     setLogging(null);
@@ -147,7 +147,7 @@ export default function HorseWeek() {
         onPick={(what, kind) => { const a = adding; setAdding(null); log({ horse: a.horse, what, kind }); }} />, document.body)}
       {logging && createPortal(<LogSession key={logging.tick || logging.extra || "new"} s={logging} days={daysSoFar(data)} today={data.date} me={getName()} riders={data.riders} choices={data.choices}
         onSave={saveLog} onRemove={removeLog} onClose={() => setLogging(null)} />, document.body)}
-      {seeing && createPortal(<Observation horse={seeing} me={getName()} onClose={() => setSeeing(null)} onSaved={(m) => { setSeeing(null); setSaid(m); }} />, document.body)}
+      {seeing && createPortal(<Observation {...seeing} me={getName()} onClose={() => setSeeing(null)} onSaved={(m) => { setSeeing(null); setSaid(m); }} />, document.body)}
       {planning && createPortal(<PlannedDay {...planning} data={data} onClose={() => setPlanning(null)}
         did={() => { const p = planning; setPlanning(null); log(fromPlan(p, data.date)); }}
         change={(x) => { const p = planning; setPlanning(null); act("usual", { id: p.u.id, ...x }); }} />, document.body)}
@@ -367,6 +367,7 @@ function ByHorse({ data, h, pick, log, act, plan, addExtra, addNote, observe, sa
         <div className="hw-adds">
           <button className="hw-add" onClick={() => addExtra({ horse: h.name })}>+ Something extra</button>
           <button className="hw-add" onClick={() => observe(h.name)}>+ Observation</button>
+          {MARES.includes(h.name) && <button className="hw-add" onClick={() => observe(h.name, true)}>+ In heat</button>}
         </div>
         {said && <p className="hw-said" role="status">{said}</p>}
         {h.body.length > 0 && <div className="hw-row"><div><b className="hw-kind" data-k="b">Other body work</b><span>{things(h.body)}</span></div></div>}
