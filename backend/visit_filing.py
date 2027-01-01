@@ -8,8 +8,9 @@ only then is it filed where the barn rulebook puts it.
 GET  /api/checklists/{list_id}/sort   the notes not sorted yet, with a suggestion each (PIN)
 POST /api/checklists/{list_id}/sort   file one line (PIN)
 
-  add   more news on something open: a dated follow-up, in the text of an Observation, as a
-        comment on anything else (the site reads doses out of treatment texts)
+  add   more news on something open: a dated follow-up at the end of its description,
+        never a comment (Meghann: "I never find them"). feed_live.without_updates keeps it
+        from being read as a dose on a treatment
   new   a new Observation, in progress
   med   a medicine that starts: a taper gets one dated dose a day, like the other Dex courses
   todo  a task in Action Items
@@ -296,15 +297,9 @@ def _add(session, line, text, source):
             or (t.get("status") or {}).get("type") in ("closed", "done"):
         raise HTTPException(400, f"That isn't an open record for {line.horse}. Pick another.")
     here = re.compile(re.escape(source) + r"\b")
-    if _field(t, F_NOTE_TYPE) == OBSERVATION:
-        old = (t.get("markdown_description") or t.get("description") or "").rstrip()
-        if not here.search(old):
-            session.put(f"{BASE}/task/{t['id']}", json={"markdown_content": f"{old}\n\n{text}".strip()}, timeout=HTTP_TIMEOUT).raise_for_status()
-    else:
-        r = session.get(f"{BASE}/task/{t['id']}/comment", timeout=HTTP_TIMEOUT)
-        r.raise_for_status()
-        if not any(here.search(c.get("comment_text") or "") for c in r.json().get("comments") or []):
-            session.post(f"{BASE}/task/{t['id']}/comment", json={"comment_text": text.replace("**", ""), "notify_all": False}, timeout=HTTP_TIMEOUT).raise_for_status()
+    old = (t.get("markdown_description") or t.get("description") or "").rstrip()
+    if not here.search(old):
+        session.put(f"{BASE}/task/{t['id']}", json={"markdown_content": f"{old}\n\n{text}".strip()}, timeout=HTTP_TIMEOUT).raise_for_status()
     return t["id"], t.get("name")
 
 

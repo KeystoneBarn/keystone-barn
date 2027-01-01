@@ -84,8 +84,14 @@ V.file_line(L, line, PIN); V.file_line(L, line, PIN)
 md = cough["markdown_description"]
 assert md.startswith("Hers.\n\n**Dec 30 visit (Meghann):** Mechanical.") and md.count("source: visit note") == 1 and "About: Airway: scope?" in md
 bad(400, V.file_line, L, V.Line(note_id=n1, kind="add", horse="Avelin", text="x", task_id=cough["id"]), PIN)   # another horse's record
-V.file_line(L, V.Line(note_id=n3, kind="add", horse="Mickey", text="Keep going", task_id=plan["id"]), PIN)
-assert plan["markdown_description"] == "4 tablets daily" and len(C.comments[plan["id"]]) == 1                    # doses untouched
+V.file_line(L, V.Line(note_id=n3, kind="add", horse="Mickey", text="AM: 9 tablets, PM: 9 tablets, tapering", task_id=plan["id"]), PIN)
+md = plan["markdown_description"]
+assert md.startswith("4 tablets daily\n\n**Dec 30 visit (Meghann):** AM: 9 tablets") and not C.comments               # in the text, never a comment
+import feed_live as F, tasks_live as T
+assert F.without_updates(md) == "4 tablets daily" and F._split(F.without_updates(md)) is None                     # and never read as a dose
+assert F.without_updates(md + "\n\nAM: 1 tablet, PM: 2 tablets") == "4 tablets daily\n\n\n\nAM: 1 tablet, PM: 2 tablets"   # her own words below it still count
+assert T._note({"text_content": md.replace("**", "")}) == ["4 tablets daily"]
+assert F.without_updates("Dec 30: started.\nAM: 1 lb, PM: 2 lbs") == "Dec 30: started.\nAM: 1 lb, PM: 2 lbs"        # ordinary dated text is left alone
 
 # A reply lost after ClickUp made it: the second try finds it
 obs = V.Line(note_id=n1, kind="new", horse="Avelin", text="Needs a scope.")

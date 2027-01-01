@@ -40,7 +40,7 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from clickup_live import BASE, HTTP_TIMEOUT, TOKEN, _dropdown_name, _field, _options, _session
-from feed_live import F_AMPM, F_ANIMAL, F_NOTE_TYPE, HEALTH_LIST_ID
+from feed_live import F_AMPM, F_ANIMAL, F_NOTE_TYPE, HEALTH_LIST_ID, without_updates
 import experiments_live
 
 log = logging.getLogger("tasks_live")
@@ -148,7 +148,7 @@ def _kind(task, note_type):
 
 def _note(task):
     """The instructions from the description as short lines, links dropped."""
-    text = task.get("text_content") or task.get("description") or ""
+    text = without_updates(task.get("text_content") or task.get("description"))
     lines = []
     for ln in text.splitlines():
         ln = re.sub(r"https?://\S+", "", ln).replace("**", "").strip(" *-\t")

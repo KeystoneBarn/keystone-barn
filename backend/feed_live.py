@@ -72,6 +72,8 @@ ACTIVE_STATUS = "in progress"
 MD_LINK = re.compile(r"\[([^\]]*)\]\((?:[^()]|\([^)]*\))*\)")
 BARE_URL = re.compile(r"https?://[^\s)\]]+")
 TASK_LINK = re.compile(r"app\.clickup\.com/t/(?:\d+/)?([a-z0-9]+)", re.I)
+# One dated update at the end of a description, as visit_filing.py and the barn feed filer write it.
+UPDATE = re.compile(r"^[ \t]*(?:\*\*)?[A-Z][a-z]{2} \d{1,2} (?:visit|follow-up) \(.*?(?:^[ \t]*source: [^\n]*$|\Z)", re.M | re.S)
 REPLACES = re.compile(r"\breplac(?:es|ing)\b", re.I)
 # "AM: 1 lb … PM: 1.5 lbs" style split written in a description. The amount must
 # follow AM/PM directly and carry a unit, so "PM feed dropped as of 10/10" is not one.
@@ -264,7 +266,7 @@ def _to_med(task, doses, schedule=None):
     elif ampm:
         meds = [line(ampm.upper(), qty)]
     else:
-        markdown = task.get("markdown_description") or task.get("description") or ""
+        markdown = without_updates(task.get("markdown_description") or task.get("description"))
         split = _split(_clean_md(markdown))
         if split and qty is not None and abs(split["AM"] + split["PM"] - qty) < 1e-9:
             meds = [line("AM", split["AM"]), line("PM", split["PM"])]
@@ -303,6 +305,12 @@ def _replaces(markdown):
     return ids
 
 
+def without_updates(text):
+    """A record's text without its dated updates ("Dec 30 visit (Meghann): ..." down to
+    its "source:" line). News about a horse is never read as a dose or an instruction."""
+    return UPDATE.sub("", text or "").strip()
+
+
 def _split(text):
     """{'AM': qty, 'PM': qty} when the notes give an amount for both buckets."""
     found = {}
@@ -322,7 +330,7 @@ def _to_record(task):
     name = task.get("name") or ""
     if note == MED_NOTE_TYPE and (NOT_BUCKET.search(name) or (not ampm and _qty(task) is None)):
         return None
-    markdown = task.get("markdown_description") or task.get("description") or ""
+    markdown = without_updates(task.get("markdown_description") or task.get("description"))
     notes = _clean_md(markdown)
     product = _product_name(task)
     closed = _status(task) not in FETCH_STATUSES

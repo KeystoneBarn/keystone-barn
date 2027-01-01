@@ -488,7 +488,7 @@ export default function Vet() {
   };
   const postSummary = async () => {
     if (!needMe()) return;
-    if (!window.confirm("Add this summary to the ClickUp task as a comment?")) return;
+    if (!window.confirm("Save these notes to the visit in ClickUp now? They go in its description.")) return;
     setPosting(true);
     try { await post("/summary", { who }); setErr(""); await loadState(); }
     catch (e) { setErr(e.message); }
