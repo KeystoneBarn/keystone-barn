@@ -637,6 +637,8 @@ app.include_router(horse_week_router)
 from tag_list import router as tag_router
 from barn_notes import router as barn_notes_router
 app.include_router(barn_notes_router)
+from visit_filing import router as visit_filing_router
+app.include_router(visit_filing_router)
 import note_files
 app.include_router(note_files.router)
 from work_chart import router as work_router

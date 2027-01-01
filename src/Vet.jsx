@@ -16,11 +16,13 @@
   Ticks and notes are saved on the site (not in ClickUp) by the shared
   checklist API (backend/checklist.py), separately for each visit.
   Once the visit day has passed, a summary of ticks + notes sits on top and
-  the prep folds away underneath; "Add to ClickUp task" posts it as a comment.
+  the prep folds away underneath. "I'm done with my notes" (VisitSort.jsx) sorts the
+  notes onto each horse's own records, once Meghann approves each one.
 */
 import { useCallback, useEffect, useState } from "react";
 import { HORSE_COLOR } from "./data";
 import { Person } from "./Person";
+import VisitSort from "./VisitSort";
 import "./vet.css";
 
 const API = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.DEV)
@@ -300,7 +302,7 @@ function Media({ media }) {
   );
 }
 
-function Summary({ L, checks, notes, posts, sync, onCopy, onPost, copied, posting }) {
+function Summary({ L, checks, notes, posts, sync, onSort, onCopy, onPost, copied, posting }) {
   const by = {};
   for (const n of notes) (by[n.item_id] = by[n.item_id] || []).push(n);
   const general = by[GENERAL] || [];
@@ -346,6 +348,7 @@ function Summary({ L, checks, notes, posts, sync, onCopy, onPost, copied, postin
           </>
         )}
         {!general.length && !rows.length && <p className="vt-info-note">Nothing checked or noted yet.</p>}
+        {onSort && <button className="vs-go" onClick={onSort}>I'm done with my notes</button>}
         <div className="vt-sum-actions">
           <button className="vt-share" onClick={onCopy}>{copied ? "Copied" : "Copy summary"}</button>
           {L.task_id && !sync && <button className="vt-post" disabled={posting} onClick={onPost}>{posting ? "Adding…" : last ? "Add to ClickUp task again" : "Add to ClickUp task"}</button>}
@@ -375,6 +378,7 @@ export default function Vet() {
   const [sumCopied, setSumCopied] = useState(false);
   const [posting, setPosting] = useState(false);
   const [showPast, setShowPast] = useState(false);
+  const [sorting, setSorting] = useState(false);
 
   // Visit list: refresh every 5 minutes (the server re-reads ClickUp every 5).
   useEffect(() => {
@@ -605,6 +609,7 @@ export default function Vet() {
   );
   const summary = (
     <Summary L={L} checks={checks} notes={notes} posts={state.posts} sync={state.sync} copied={sumCopied} posting={posting}
+      onSort={who === "Meghann" && L.task_id && state.sync && notes.length > 0 ? () => setSorting(true) : null}
       onCopy={copySummary} onPost={postSummary} />
   );
 
@@ -661,6 +666,7 @@ export default function Vet() {
         ))}
       </div>
       {err && <div className="vt-err">{err}</div>}
+      {sorting && <VisitSort base={base} onClose={() => setSorting(false)} />}
 
       {after ? (
         <>

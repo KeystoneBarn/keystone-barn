@@ -1,0 +1,22 @@
+/* "I'm done with my notes" (VisitSort.jsx) */
+.vs-go { width: 100%; min-height: 50px; margin-top: 12px; border: 0; border-radius: 12px; background: #5B6236; color: #fff; font: 600 18px "Source Sans 3", sans-serif; cursor: pointer; }
+.vs-go:disabled { opacity: .55; }
+.vs-bg { position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: rgba(40, 34, 24, .5); }
+.vs-box { box-sizing: border-box; max-width: 640px; min-height: 100%; margin: 0 auto; padding: 14px 14px 0; background: #fffdf5; color: #2c2c2c; font: 16px/1.45 "Source Sans 3", sans-serif; }
+.vs-head { display: flex; justify-content: space-between; align-items: center; } .vs-head h3 { margin: 0; font: 700 23px "Playfair Display", serif; color: #3d4224; }
+.vs-head button { width: 44px; height: 44px; border: 0; background: none; font-size: 20px; color: #5e594d; }
+.vs-box p { margin: 6px 0 10px; } .vs-box h4 { margin: 18px 0 8px; padding-left: 10px; border-left: 5px solid var(--hc); font: 700 20px "Archivo Narrow", sans-serif; }
+.vs-row { margin-bottom: 10px; padding: 10px; border: 1.5px solid #ddd3bd; border-radius: 12px; background: #fff; } .vs-row[data-ready="1"] { border-color: #5B6236; }
+.vs-box .vs-about { margin: 0 0 6px; font-size: 14px; color: #5e594d; }
+.vs-box label { display: block; min-width: 0; font-size: 14px; color: #5e594d; } .vs-wide { grid-column: 1 / -1; }
+.vs-box textarea, .vs-box select, .vs-box input { box-sizing: border-box; width: 100%; min-height: 44px; margin-top: 2px; padding: 8px; border: 1px solid #b9ad93; border-radius: 8px; background: #fff; color: #2c2c2c; font: 16px "Source Sans 3", sans-serif; }
+.vs-box textarea { resize: vertical; }
+.vs-pick, .vs-med { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; } .vs-med { padding: 10px; border-radius: 10px; background: #f4f1e6; }
+.vs-med > ul, .vs-med > p, .vs-chip { grid-column: 1 / -1; } .vs-box ul { margin: 4px 0; padding-left: 20px; }
+.vs-chip { min-height: 44px; border: 1.5px solid #5B6236; border-radius: 10px; background: #fff; color: #3d4224; font: 600 16px "Source Sans 3", sans-serif; } .vs-chip[data-on="1"] { background: #5B6236; color: #fff; }
+.vs-box .vs-warn { margin: 4px 0; padding: 10px 12px; border-radius: 10px; background: #F3E4D8; color: #7d3a14; }
+.vs-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; margin-bottom: -6px; font-size: 15px; color: #5e594d; } .vs-row[data-ready="1"] .vs-foot span { color: #3d4224; } .vs-foot b { color: #7d3a14; }
+.vs-foot button { flex: none; min-height: 44px; padding: 0; border: 0; background: none; color: #7d3a14; font: 600 15px "Source Sans 3", sans-serif; text-decoration: underline; }
+.vs-box summary { min-height: 44px; line-height: 44px; }
+.vs-bar { position: sticky; bottom: 0; margin: 12px -14px 0; padding: 2px 14px 14px; background: #fffdf5; border-top: 1px solid #ddd3bd; text-align: center; font-size: 15px; }
+.vs-rest { min-height: 44px; padding: 0 4px; border: 0; background: none; color: #7d3a14; font: 600 15px "Source Sans 3", sans-serif; text-decoration: underline; }
