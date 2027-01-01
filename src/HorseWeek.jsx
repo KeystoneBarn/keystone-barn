@@ -4,16 +4,17 @@
   type, one row per thing, and side by side wherever the screen is wide enough.
 
   Four views in one box so it never fills the screen:
-    By horse  tap a horse: this week's goals, who did what, what's left. Opens first.
+    By horse  tap a horse: this week's goals in one small box, then a button each for
+              Ride, Groundwork, Body work and Health note (Meghann, 2027-01-01). Opens first.
     Ideas for today  the next few things worth doing, each with a reason; finish one
               and the next takes its place (horsePlan.js)
     By type   tap Rides / Ground / Body / Other: every horse, most left first
     Focus areas  every-horse-once goals, and one horse learning one thing
 
   Everything is logged through one pop-up (LogSession.jsx): day, minutes, area, who
-  rode, a note. A filled circle opens it again to correct it or take it off.
+  did it, a note. Tap a done goal to correct it or take it off.
 
-  Usual days (Hugo's training ride, Sundays) show as a dashed circle until done. Tap one
+  Usual days (Hugo's training ride, Sundays) show as planned until done. Tap one
   to mark it done, move it or skip it, for that week only. Meghann sets them under "Edit".
 
   Ticks save on the site (backend/horse_week.py) and go into the Training Log a
@@ -38,6 +39,14 @@ const POLL_MS = 30_000;
 const PIN_KEY = "kb-today-pin";
 const PLAN_KEY = "kb-horse-plan";
 const KINDS = [["r", "Rides"], ["g", "Ground"], ["b", "Body"], ["o", "Other"]];
+// The buttons on a horse's page, and what each one offers. A horse's own goals are added to these.
+const MENU = { r: "Ride", g: "Groundwork", b: "Body work", o: "Health note" };
+const CHOICES = {
+  r: ["Training ride", "Lesson", "Practice ride", "Fun ride"],
+  g: ["Poles", "Lunging", "Pessoa", "Liberty", "Desensitizing", "Trailer loading", "Ground manners"],
+  b: ["Bemer", "Targeted red light", "Massage or stretch", "PEMF", "Squishy pads", "Chiro"],
+};
+const DRIVERS = ["Avelin", "Stendahl", "Hugo", "Mickey"];      // only these are offered Driving; more may be added
 const KIND_ONE = { r: "Ride", g: "Ground", b: "Body", o: "Other" };
 const STATUS = [["ok", "Fine to ride"], ["ask", "Check with me"], ["walk", "Walk only"], ["rest", "Resting"]];
 const STATUS_LINE = { ask: "Check with Meghann first.", walk: "Walk only.", rest: "Resting." };
@@ -104,12 +113,13 @@ export default function HorseWeek() {
   };
   // s: {horse, what, kind, day?, goal?} for something new; with tick or extra (its id) and edit, one already there.
   const log = (s) => (s.edit || getName() ? setLogging(s) : setAsking({ log: s }));
-  const observe = (horse, heat) => { const see = { horse, heat }; setSaid(""); if (getName()) setSeeing(see); else setAsking({ see }); };
+  const menu = (horse, kind) => (getName() ? setAdding({ horse, kind }) : setAsking({ add: { horse, kind } }));
+  const observe = (horse, what) => { const see = { horse, heat: what === "heat", med: what === "med" }; setSaid(""); if (getName()) setSeeing(see); else setAsking({ see }); };
   const saveLog = (body) => {
     const s = logging;
     setLogging(null);
     if (s.edit) return send("note", { tick: s.tick, extra: s.extra, ...body });
-    send(s.goal ? "tick" : "extra", { ...(s.goal ? { id: s.goal } : { horse: s.horse, what: s.what }), ...body, who: getName() });
+    send(s.goal ? "tick" : "extra", { ...(s.goal ? { id: s.goal } : { horse: s.horse, what: s.what }), who: getName(), ...body });
   };
   const removeLog = () => {
     const s = logging;
@@ -134,17 +144,21 @@ export default function HorseWeek() {
         ))}
       </div>
       {tab === "plan" && <Plan data={data} act={act} log={log} open={open} addExtra={setAdding} plan={setPlanning} />}
-      {tab === "horse" && <ByHorse data={data} h={sel} pick={setPicked} log={log} act={act} plan={setPlanning} addExtra={setAdding} addNote={setNoting} observe={observe} said={said} />}
+      {tab === "horse" && <ByHorse data={data} h={sel} pick={setPicked} log={log} act={act} plan={setPlanning} menu={menu} addNote={setNoting} said={said} />}
       {tab === "type" && <ByType data={data} kind={kind} setKind={setKind} open={open} />}
       {tab === "month" && <Month data={data} act={act} />}
       {data.autolog && (tab === "horse" || tab === "month") && <p className="hw-more">Ticks go into the Training Log by themselves after about 10 minutes, so there's time to undo.</p>}
       {!data.log_live && <p className="hw-quiet">Can't read the Training Log right now, so only rides ticked here are counted.</p>}
       {asking && (
         <WhoPopup onCancel={() => setAsking(null)}
-          onPick={(n) => { saveName(n); const a = asking; setAsking(null); if (a.log) setLogging(a.log); else if (a.see) setSeeing(a.see); else send(a.path, { ...a.body, who: n }); }} />
+          onPick={(n) => { saveName(n); const a = asking; setAsking(null); if (a.log) setLogging(a.log); else if (a.see) setSeeing(a.see); else if (a.add) setAdding(a.add); else send(a.path, { ...a.body, who: n }); }} />
       )}
-      {adding && createPortal(<AddExtra {...adding} onClose={() => setAdding(null)}
-        onPick={(what, kind) => { const a = adding; setAdding(null); log({ horse: a.horse, what, kind }); }} />, document.body)}
+      {adding && createPortal(adding.kind
+        ? <Menu kind={adding.kind} h={data.horses.find((h) => h.name === adding.horse)} me={getName()} onClose={() => setAdding(null)}
+            rename={() => { const a = adding; setAdding(null); setAsking({ add: a }); }}
+            log={(s) => { setAdding(null); log(s); }} observe={(what) => { const a = adding; setAdding(null); observe(a.horse, what); }} />
+        : <AddExtra {...adding} onClose={() => setAdding(null)}
+            onPick={(what, kind) => { const a = adding; setAdding(null); log({ horse: a.horse, what, kind }); }} />, document.body)}
       {logging && createPortal(<LogSession key={logging.tick || logging.extra || "new"} s={logging} days={daysSoFar(data)} today={data.date} me={getName()} riders={data.riders} choices={data.choices}
         onSave={saveLog} onRemove={removeLog} onClose={() => setLogging(null)} />, document.body)}
       {seeing && createPortal(<Observation {...seeing} me={getName()} onClose={() => setSeeing(null)} onSaved={(m) => { setSeeing(null); setSaid(m); }} />, document.body)}
@@ -297,27 +311,72 @@ function Plan({ data, act, log, open, addExtra, plan: move }) {
 /* ------------------------------------------------------------------ by horse */
 /* "Walk, in hand or under saddle" -> the name, and the rest as the small line. */
 const split = (label) => { const i = label.indexOf(", "); return i < 0 ? [label, ""] : [label.slice(0, i), label.slice(i + 2)]; };
-/* The one small line under a goal, laid out like Meghann's fuel tracker. It's there
-   before and after a tick, so rows never grow: who did it is inside the circles. */
-function GoalLine({ g, h, today, addNote, plans, putBack }) {
-  const ticks = g.done.filter((d) => change(d)), title = `${h.name}: ${split(g.label)[0]}`;
-  const day = (d) => (g.done.length > 2 ? new Date(d.day + "T12:00").toLocaleDateString("en-US", { weekday: "short" }).slice(0, 2) : dow(d.day, today)) + (g.done.length === 1 && d.detail ? `, ${d.detail}` : "");
-  const next = plans.find((u) => !u.done && !u.skipped), skip = plans.find((u) => !u.done && u.skipped);
-  if (!g.done.length && next) return <span className="hw-line"><span>{next.day === today ? "Planned today" : `Planned ${dow(next.day, today)}`}{next.rider ? `, ${next.rider}` : ""}{next.day < today ? ". Done?" : ""}</span></span>;
-  if (!g.done.length && skip) return <span className="hw-line"><span>Skipped this week</span><button className="td-link hw-notelink" aria-label={`Put back: ${title}`} onClick={() => putBack(skip)}>Put back</button></span>;
-  if (!g.done.length) return <span className="hw-line"><span>{split(g.label)[1] || (g.target ? "Not yet" : "Optional")}</span></span>;
-  const noted = ticks.filter((t) => t.note || t.files?.length);
+/* This week's goals at a glance. Tap a done one to read or change it, an open one to log it. */
+function GoalBox({ h, data, log, act, plan, addNote }) {
+  const [locked, setLocked] = useState("");
+  const today = data.date;
+  const item = (g) => {
+    const what = split(g.label)[0], title = `${h.name}: ${what}`, usual = (h.usual || []).filter((u) => u.goal === g.id && !u.done);
+    const ticks = g.done.filter((d) => change(d)), next = !g.done.length && usual.find((u) => !u.skipped), skip = !g.done.length && !next && usual[0];
+    const days = [...new Set(g.done.map((d) => dow(d.day, today)))].join(", ");
+    const more = g.done.length ? `${g.target > 1 || g.done.length > 1 ? `${g.done.length}${g.target ? ` of ${g.target}` : ""}, ` : ""}${days}`
+      : next ? `${next.day < today ? "was planned" : "planned"} ${dow(next.day, today).replace("Today", "today")}` : skip ? "skipped, put back" : g.target > 1 ? `0 of ${g.target}` : "";
+    const tap = () => {
+      setLocked("");
+      if (ticks.length === 1 && g.done.length === 1) log(change(ticks[0], h.name, what, g.kind, g.id));
+      else if (ticks.length) addNote({ title, many: ticks.map((t) => ({ ...change(t, h.name, what, g.kind, g.id), who: t.who, label: dow(t.day, today) })) });
+      else if (g.done.length) setLocked(g.id);
+      else if (next) plan({ horse: h.name, what, kind: g.kind, u: next });
+      else if (skip) act("usual", { id: skip.id });
+      else log({ horse: h.name, what, kind: g.kind, goal: g.id });
+    };
+    return (
+      <button key={g.id} className="hw-gitem" data-k={g.kind} data-done={g.done.length && !left(g) ? "1" : "0"} onClick={tap}
+        aria-label={`${what}: ${more || "not yet"}. Tap to ${g.done.length ? "read or change it" : next ? "mark it done, move it or skip it" : skip ? "put it back" : "log it"}`}>
+        {g.done.length > 0 && !left(g) && "✓ "}<b>{what.replace(/^Targeted r/, "R").replace(/ (ride|or stretch)$/, "")}</b>{more && <span>{more}</span>}
+        {g.done.some((d) => d.note || d.files?.length) && <span aria-hidden="true">✎</span>}{g.done.length > 0 && [...new Set(g.done.map((d) => d.who))].filter(Boolean).map((n) => <Person key={n} name={n} plain />)}
+      </button>
+    );
+  };
+  const rows = KINDS.map(([k, l]) => [k, l, h.goals.filter((g) => g.kind === k && (g.target || g.done.length) && (h.status !== "rest" || k === "b" || k === "o" || g.done.length))]).filter((x) => x[2].length);
+  if (!rows.length) return null;
   return (
-    <span className="hw-line">
-      <span>{g.done.map((d) => (d.what ? `${d.what} ` : "") + day(d)).join(g.done.length > 2 ? " " : ", ")}</span>
-      {noted.length > 0 && <button className="td-link hw-notelink" aria-label={`Read note: ${title}`}
-        onClick={() => addNote({ title, many: ticks.map((t) => ({ ...change(t, h.name, split(g.label)[0], g.kind, g.id), who: t.who, label: dow(t.day, today) })) })}>Note ✎</button>}
-    </span>
+    <div className="hw-gbox" role="group" aria-label={`${h.name}'s goals this week`}>
+      {rows.map(([k, l, gs]) => (
+        <div key={k}><b className="hw-kind" data-k={k}>{l}<small>{tally(h, k).join(" of ")}</small></b><div>{gs.map(item)}</div></div>
+      ))}
+      {locked && <p className="hw-lockmsg" role="status">This one was written straight into the Training Log, not ticked here. Meghann can change it there.</p>}
+    </div>
   );
 }
 
-function ByHorse({ data, h, pick, log, act, plan, addExtra, addNote, observe, said }) {
-  const [locked, setLocked] = useState("");
+/* One kind of work for one horse. What's picked counts toward the week's goal if there's room, otherwise it's an extra. */
+function Menu({ kind, h, me, log, observe, rename, onClose }) {
+  const own = h.goals.filter((g) => g.kind === kind).map((g) => split(g.label)[0]);
+  const xs = [...new Set([...(CHOICES[kind] || []), ...own])].filter((x) => !/^driv/i.test(x));
+  if (kind === "r" && DRIVERS.includes(h.name)) xs.push("Driving");
+  const pick = (what) => {
+    const g = h.goals.find((x) => split(x.label)[0].toLowerCase() === what.toLowerCase() && x.done.length < Math.max(1, x.target));
+    log({ horse: h.name, what, kind, goal: g?.id, usual: g && planned(h).find((u) => u.goal === g.id)?.rider });
+  };
+  return (
+    <div className="td-editor-bg" role="dialog" aria-modal="true" aria-label={`${h.name}: ${MENU[kind]}`} onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="td-editor hw-rider hw-log">
+        <div className="hw-loghead"><h3>{h.name}: {MENU[kind].toLowerCase()}</h3><button className="hw-x" aria-label="Close" onClick={onClose}>✕</button></div>
+        {(kind === "r" || kind === "g") && h.status !== "ok" && <p className="hw-flag">{statusNote(h)}</p>}
+        {kind === "r" && atLimit(h) && <p className="hw-flag">{h.max_rides} rides a week at most, and that's reached.</p>}
+        <div className="hw-opts">
+          {kind === "o"
+            ? [["", "Observation"], ["med", "Medicine given"], ...(MARES.includes(h.name) ? [["heat", "In heat"]] : [])].map(([k, l]) => <button key={l} className="hw-kind" data-k="n" onClick={() => observe(k)}>{l}</button>)
+            : xs.map((x) => <button key={x} className="hw-kind" data-k={kind} onClick={() => pick(x)}>{x}</button>)}
+        </div>
+        <p className="ob-from">Logged by <Person name={me} plain /> {me} <button className="td-link" onClick={rename}>Not you?</button></p>
+      </div>
+    </div>
+  );
+}
+
+function ByHorse({ data, h, pick, log, act, plan, menu, addNote, said }) {
   const count = (x) => (x.status === "rest" ? "Resting" : tally(x).join(" of "));
   const learning = data.month.filter((m) => (m.horse ? m.horse === h.name && m.stage < 2 : m.horses.some((x) => x.name === h.name && !x.done))).map((m) => m.title);
   const things = (xs) => xs.map((x) => `${dow(x.day, data.date)}: ${x.what}`).join("; ");
@@ -335,22 +394,12 @@ function ByHorse({ data, h, pick, log, act, plan, addExtra, addNote, observe, sa
         {(h.status !== "ok" || h.note) && <p className="hw-flag">{statusNote(h)}</p>}
         {h.status === "ok" && easyDay(h, data.date) && <p className="hw-easy"><b>Easy day</b>, between two rides. Poles, a walk or body work are fine.</p>}
         {h.status === "ok" && !!h.max_rides && <p className="hw-easy"><b>{h.max_rides} rides a week at most.</b> {ridesDone(h)} done{planned(h).length ? `, ${planned(h).length} planned` : ""}{atLimit(h) ? ", so no more rides this week" : ""}.</p>}
-        <div className="hw-goals">{h.goals.filter((g) => h.status !== "rest" || g.kind === "b" || g.kind === "o").map((g) => (
-          <div key={g.id} className="hw-row hw-goal">
-            <div><b className="hw-kind" data-k={g.kind}>{split(g.label)[0]}</b><GoalLine g={g} h={h} today={data.date} addNote={addNote} plans={(h.usual || []).filter((u) => u.goal === g.id)} putBack={(u) => act("usual", { id: u.id })} /></div>
-            <div className="hw-pips">
-              {Array.from({ length: Math.max(g.target, g.done.length, 1) }, (_, i) => {
-                const d = g.done[i], what = split(g.label)[0];
-                const u = !d && planned(h).filter((x) => x.goal === g.id)[i - g.done.length];
-                if (u) return <button key={i} data-k={g.kind} data-on="0" data-planned="1" aria-label={`${g.label}: planned ${dow(u.day, data.date)}${u.rider ? ` with ${u.rider}` : ""}. Tap to mark it done, move it or skip it`}
-                  onClick={() => plan({ horse: h.name, what, kind: g.kind, u })}>{long(u.day).slice(0, 2)}</button>;
-                return <button key={i} data-k={g.kind} data-on={d ? "1" : "0"}
-                  aria-label={`${g.label} ${i + 1}: ${d ? `done ${dow(d.day, data.date)}${d.who ? ` by ${d.who}` : ""}` : "not done"}`} onClick={() => { setLocked(d && !change(d) ? g.id : ""); if (!d) log({ horse: h.name, what, kind: g.kind, goal: g.id }); else if (change(d)) log(change(d, h.name, what, g.kind, g.id)); }}>{d && (d.who ? <Person name={d.who} plain /> : "✓")}</button>;
-              })}
-            </div>
-            {locked === g.id && <p className="hw-lockmsg" role="status">This one was written straight into the Training Log, not ticked here. Meghann can change it there.</p>}
-          </div>
-        ))}</div>
+        <GoalBox h={h} data={data} log={log} act={act} plan={plan} addNote={addNote} />
+        <div className="hw-big">
+          {Object.entries(MENU).map(([k, l]) => <button key={k} data-k={k} onClick={() => menu(h.name, k)}>{l}</button>)}
+          <button className="hw-add" onClick={() => menu(h.name)}>+ Something extra</button>
+        </div>
+        {said && <p className="hw-said" role="status">{said}</p>}
         {h.extras.length > 0 && (
           <div className="hw-extras">
             <b>Extras this week</b>
@@ -364,12 +413,6 @@ function ByHorse({ data, h, pick, log, act, plan, addExtra, addNote, observe, sa
             ))}
           </div>
         )}
-        <div className="hw-adds">
-          <button className="hw-add" onClick={() => addExtra({ horse: h.name })}>+ Something extra</button>
-          <button className="hw-add" onClick={() => observe(h.name)}>+ Observation</button>
-          {MARES.includes(h.name) && <button className="hw-add" onClick={() => observe(h.name, true)}>+ In heat</button>}
-        </div>
-        {said && <p className="hw-said" role="status">{said}</p>}
         {h.body.length > 0 && <div className="hw-row"><div><b className="hw-kind" data-k="b">Other body work</b><span>{things(h.body)}</span></div></div>}
         {h.other.length > 0 && <div className="hw-row"><div><b>Other</b><span>{things(h.other)}</span></div></div>}
         {learning.length > 0 && h.status !== "rest" && <div className="hw-row"><div><b>Still to practice this month</b><span>{learning.join(", ")}</span></div></div>}
@@ -378,9 +421,8 @@ function ByHorse({ data, h, pick, log, act, plan, addExtra, addNote, observe, sa
   );
 }
 
-/* Something done that isn't in the ideal week, like a second lesson. */
-const EXTRAS = [["r", ["Lesson", "Training ride", "Ride", "Trail ride", "Driving", "Jumping"]], ["g", ["Poles", "Lunging", "Liberty", "Desensitizing", "Trailer loading"]],
-  ["b", ["Bemer", "Red light", "PEMF", "Squishy pads", "Massage or stretch", "Chiro"]], ["o", ["Bath", "Deep groom", "Turnout"]]];
+/* Anything the four buttons don't cover. */
+const EXTRAS = [["r", ["Trail ride", "Jumping"]], ["o", ["Bath", "Deep groom", "Clip", "Turnout"]]];
 function AddExtra({ horse, onPick, onClose }) {
   const [text, setText] = useState("");
   return (

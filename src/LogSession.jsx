@@ -1,7 +1,7 @@
 /*
   The one pop-up for logging a horse's session, on the Horses' Week tab: a goal's
-  circle, "Did it", or something extra. Everything in it is optional, so the
-  quickest way through is still two taps (circle, Save; or circle, who rode).
+  "Did it", or one of the buttons on a horse's page. Everything in it is optional:
+  tapping who did it saves it.
   Only the chips that fit the work are shown. The same pop-up opens again from a
   filled circle, to correct it, add a note or take it off.
 
@@ -23,7 +23,7 @@ function chipsFor(what, kind, choices) {
 }
 /* The type of something typed in by hand. The site decides for itself too (kind_of). */
 export const guessKind = (what) => (/red ?light|bemer|pemf|massage|bom[- ]?bom|stretch|chiro|squish|\bpads?\b/i.test(what) ? "b"
-  : /\b(poles?|lung\w*|liberty|ground ?work|hand ?walk|in[- ]hand|trailer|desensiti\w*)\b/i.test(what) ? "g"
+  : /\b(poles?|lung\w*|pessoa|manners|mounting block|liberty|ground ?work|hand ?walk|in[- ]hand|trailer|desensiti\w*)\b/i.test(what) ? "g"
     : /\b(ride|rode|riding|lesson|driv\w+)\b/i.test(what) ? "r" : "o");
 
 function Chips({ label, options, isOn, onTap, wrap }) {
@@ -46,8 +46,8 @@ export default function LogSession({ s, days, today, me, riders, choices, onSave
   const { times, specs, pads } = chipsFor(s.what, s.kind, choices);
   const flip = (x) => setSpec(spec.includes(x) ? spec.filter((y) => y !== x) : [...spec, x]);
   const drove = /driv/i.test(s.what);
-  const ask = s.kind === "r" && !s.edit;
-  const save = (rider) => onSave({ mins: mins || (s.edit ? 0 : null), spec, note: note.trim(), files: added.map((f) => f.id), ...(s.edit ? {} : { day }), ...(rider ? { rider } : {}) });
+  const ask = !s.edit;        // the phone is often logging for someone else (Meghann, 2027-01-01)
+  const save = (rider) => onSave({ mins: mins || (s.edit ? 0 : null), spec, note: note.trim(), files: added.map((f) => f.id), ...(s.edit ? {} : { day }), ...(rider ? (s.kind === "r" || s.kind === "g" ? { rider } : { who: rider }) : {}) });
   const who = [...new Set([s.usual, me, ...riders])].filter((r) => riders.includes(r));     // whoever usually rides it first
   const dayName = (d) => (d === today ? "Today" : new Date(d + "T12:00").toLocaleDateString("en-US", { weekday: "short" }));
   return (
@@ -57,12 +57,12 @@ export default function LogSession({ s, days, today, me, riders, choices, onSave
         {!s.edit && days.length > 1 && <Chips label="Day" options={days.map((d) => [d, dayName(d)])} isOn={(d) => d === day} onTap={setDay} />}
         {times.length > 0 && <Chips label="Minutes" options={times.map((t) => [t, t])} isOn={(t) => t === mins} onTap={(t) => setMins(t === mins ? 0 : t)} />}
         {specs.length > 0 && <Chips label={pads ? "Pads" : "Area"} wrap={pads} options={specs.map((x) => [x, x])} isOn={(x) => spec.includes(x)} onTap={flip} />}
-        <textarea className="hw-lognote" rows={note.length > 60 ? 3 : 1} maxLength={1500} value={note} onChange={(e) => setNote(e.target.value)} aria-label="Notes, optional" placeholder="Notes, if any: did great, tripped a lot..." />
+        <textarea className="hw-lognote" rows={note.length > 60 ? 3 : 1} maxLength={1500} value={note} onChange={(e) => setNote(e.target.value)} aria-label="Notes, optional" placeholder={/manners/i.test(s.what) ? "What you worked on: the mounting block game..." : "Notes, if any: did great, tripped a lot..."} />
         <FileList files={s.files} />
         <AttachBar files={added} onChange={setAdded} onBusy={setBusy} />
         {ask ? (
           <>
-            <p className="hw-ask"><b>{drove ? "Who drove?" : "Who rode?"}</b> Tapping a name saves it.</p>
+            <p className="hw-ask"><b>{drove ? "Who drove?" : s.kind === "r" ? "Who rode?" : "Who did it?"}</b> Tapping a name saves it.</p>
             <div className="hw-opts">
               {who.map((r) => <button key={r} disabled={busy} onClick={() => save(r)}><Person name={r} plain />{r === me ? `${r} (me)` : r}</button>)}
               <button disabled={busy} onClick={() => save()}>Not sure</button>

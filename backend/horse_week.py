@@ -154,7 +154,7 @@ def week_start(d):
 BODY = re.compile(r"\b(red ?light|bemer|pemf|massage|bom[- ]?bom|stretch|chiro|bodywork|balance pads?|sure ?foot|squishy)", re.I)
 OTHER = re.compile(r"\b(bath|wash|groom|clip|turn ?out|tied|arena time)", re.I)
 WALK = re.compile(r"\bwalk\b", re.I)
-GROUND = re.compile(r"\b(poles?|cavaletti|hand ?walk|lung\w*|ground ?work|desensiti\w*|liberty|round ?pen|in[- ]hand|strength|mounting block|trailer)", re.I)
+GROUND = re.compile(r"\b(poles?|cavaletti|hand ?walk|lung\w*|ground ?work|desensiti\w*|liberty|round ?pen|in[- ]hand|strength|mounting block|pessoa|manners|trailer)", re.I)
 RIDE = re.compile(r"\b(rides?|riding|rode|lesson|jump\w*|trail|driv\w+|bareback|trainer|training)\b", re.I)
 DRIVE = re.compile(r"\bdriv\w+", re.I)
 WITH = re.compile(r"\bwith\s+([A-Z][\w.]+)")
