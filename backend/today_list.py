@@ -79,6 +79,11 @@ def _db():
         con.execute("UPDATE today_items SET status='done', updated_at=? WHERE horse='Qu' AND text LIKE 'Hand walk%' AND status='active'", (_now(),))
         con.execute("PRAGMA user_version = 1")
         con.commit()
+    if con.execute("PRAGMA user_version").fetchone()[0] < 2:
+        # Once, 2027-01-01 (Meghann): Mickey's AM and PM turnout come off. Ticks stay.
+        con.execute("UPDATE today_items SET status='done', updated_at=? WHERE horse='Mickey' AND text='Turnout' AND status='active'", (_now(),))
+        con.execute("PRAGMA user_version = 2")
+        con.commit()
     return con
 
 

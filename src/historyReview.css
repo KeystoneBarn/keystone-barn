@@ -1,0 +1,27 @@
+/* "Needs your OK" on History (HistoryReview.jsx) */
+.hr-open { width: 100%; min-height: 50px; margin: 0 0 14px; padding: 8px 16px; border: 0; border-radius: 14px; background: var(--iodine); color: #fff; cursor: pointer; font: 700 17px "Archivo Narrow", sans-serif; }
+.hr-open[data-on="1"] { background: var(--panel); color: var(--galv-dk); border: 1px solid var(--rule); }
+.hr-card { box-sizing: border-box; margin: 0 0 16px; padding: 14px; background: var(--panel); border: 1px solid var(--rule-2); border-top: 5px solid var(--hc); border-radius: 14px; box-shadow: var(--shadow); color: var(--ink); }
+.hr-card h3 { margin: 0; font: 700 19px "Archivo Narrow", sans-serif; }
+.hr-card h4 { margin: 16px 0 0; font: 700 15px "Archivo Narrow", sans-serif; color: var(--ink-2); }
+.hr-card p { margin: 0; line-height: 1.45; }
+.hr-card .hr-meta { font-size: 14px; color: var(--ink-3); }
+.hr-card .hr-text { margin-top: 8px; font-size: 16px; white-space: pre-line; }
+.hr-photos { display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; }
+.hr-photos button { flex: none; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.hr-photos img { display: block; width: 92px; height: 92px; object-fit: cover; border-radius: 10px; }
+.hr-piece { padding: 12px 0; border-bottom: 1px solid var(--rule-2); font-size: 16px; }
+.hr-piece label { display: block; margin-bottom: 6px; }
+.hr-piece[data-off="1"] label { color: var(--ink-3); font-weight: 400; }
+.hr-piece select, .hr-piece textarea { box-sizing: border-box; width: 100%; min-height: 46px; padding: 9px 10px; border: 1px solid #b9ad93; border-radius: 10px; background: #fff; color: #2c2c2c; font: inherit; font-size: 16px; text-overflow: ellipsis; }
+.hr-piece textarea { margin-top: 8px; line-height: 1.45; resize: vertical; }
+.hr-piece summary { min-height: 40px; line-height: 40px; font-size: 14px; color: var(--ink-2); cursor: pointer; }
+.hr-piece[data-done="1"] p { font-size: 15px; color: var(--ink-2); }
+.hr-piece .hr-said { margin: 4px 0 8px; font-size: 15px; color: var(--ink-2); }
+.hr-piece .hr-err { margin-top: 8px; font-size: 15px; font-weight: 600; color: var(--danger); }
+.hr-foot { display: flex; align-items: center; gap: 18px; margin-top: 14px; }
+.hr-ok { flex: 1; min-height: 50px; border: 0; border-radius: 12px; background: var(--galv); color: var(--limewash); cursor: pointer; font: 700 18px "Archivo Narrow", sans-serif; }
+.hr-ok:disabled { opacity: .55; }
+.hr-foot .hi-link { min-height: 44px; font-size: 15px; }
+.hr-card .hr-note { margin-top: 10px; font-size: 15px; font-weight: 600; color: var(--galv-dk); }
+.hr-piece .hr-full { margin-top: 6px; font-size: 14px; color: var(--ink-2); }

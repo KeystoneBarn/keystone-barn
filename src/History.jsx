@@ -19,6 +19,7 @@ import { People, Person } from "./Person";
 import { WhoPicker } from "./TodayBox";
 import { AttachBar, FileList } from "./Attach";
 import { DayPick } from "./Observation";
+import HistoryReview from "./HistoryReview";
 import "./horseWeek.css";
 import "./history.css";
 
@@ -428,13 +429,19 @@ export default function History() {
   const [shown, setShown] = useState(60);
   const [pin, setPin] = useState("");           // set = Meghann is editing
   const [gone, setGone] = useState(null);       // the post just taken off, for Undo
-  const startEditing = async () => {
+  const [okPin, setOkPin] = useState("");       // set = Meghann opened "Needs your OK"
+  const [wait, setWait] = useState(0);
+  const countWaiting = () => fetch(API + "/api/history/review/count").then((r) => r.json()).then((d) => setWait(d.count || 0)).catch(() => {});
+  useEffect(() => { countWaiting(); }, []);
+  const askPin = async (why) => {
     let p = ""; try { p = sessionStorage.getItem(PIN_KEY) || ""; } catch { /* */ }
-    if (!p) p = window.prompt("Only Meghann edits posts. PIN:") || "";
-    if (!p) return;
-    try { await editCall("", p); setPin(p); try { sessionStorage.setItem(PIN_KEY, p); } catch { /* */ } }
-    catch (e) { try { sessionStorage.removeItem(PIN_KEY); } catch { /* */ } window.alert(e.message); }
+    if (!p) p = window.prompt(why + " PIN:") || "";
+    if (!p) return "";
+    try { await editCall("", p); try { sessionStorage.setItem(PIN_KEY, p); } catch { /* */ } return p; }
+    catch (e) { try { sessionStorage.removeItem(PIN_KEY); } catch { /* */ } window.alert(e.message); return ""; }
   };
+  const startEditing = async () => { const p = await askPin("Only Meghann edits posts."); if (p) setPin(p); };
+  const startReview = async () => { const p = await askPin("This list is Meghann's."); if (p) { setOkPin(p); window.scrollTo({ top: 0 }); } };
   const stopEditing = () => { setPin(""); setGone(null); try { sessionStorage.removeItem(PIN_KEY); } catch { /* */ } };
   const undo = async () => { try { await editCall(`/${encodeURIComponent(gone.p.id)}/undo`, pin, "POST"); setGone(null); reload(); } catch (e) { window.alert(e.message); } };
 
@@ -460,11 +467,18 @@ export default function History() {
         <h2 className="hi-h">History</h2>
         <div className="hi-views" role="tablist">
           {VIEWS.map(([id, label]) => (
-            <button key={id} role="tab" aria-selected={view === id} className="hi-view" data-on={view === id ? "1" : "0"} onClick={() => setView(id)}>{label}</button>
+            <button key={id} role="tab" aria-selected={!okPin && view === id} className="hi-view" data-on={!okPin && view === id ? "1" : "0"} onClick={() => { setOkPin(""); setView(id); }}>{label}</button>
           ))}
         </div>
       </div>
 
+      {(wait > 0 || okPin) && (
+        <button className="hr-open" data-on={okPin ? "1" : "0"} onClick={() => (okPin ? setOkPin("") : startReview())}>{okPin ? "‹ Back to History" : `Needs your OK, Meghann (${wait})`}</button>
+      )}
+      {okPin && <HistoryReview api={API} pin={okPin} posts={posts} onPhoto={onPhoto} onCount={countWaiting} onFiled={reload}
+        wrongPin={() => { setOkPin(""); try { sessionStorage.removeItem(PIN_KEY); } catch { /* */ } }} />}
+
+      {!okPin && <>
       <NotesBox onPosted={() => { setView("feed"); setHorse(null); setTag(null); reload(); }} />
 
       <div className="hi-editing" data-on={pin ? "1" : "0"}>
@@ -510,6 +524,8 @@ export default function History() {
             : <p className="hi-empty">Type a word to search everything the barn has written down.</p>}
         </>
       )}
+
+      </>}
 
       {box && <Lightbox photos={box.photos} index={box.index} onClose={() => setBox(null)} />}
     </div>
