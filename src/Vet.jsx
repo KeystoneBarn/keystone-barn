@@ -300,7 +300,7 @@ function Media({ media }) {
   );
 }
 
-function Summary({ L, checks, notes, posts, onCopy, onPost, copied, posting }) {
+function Summary({ L, checks, notes, posts, sync, onCopy, onPost, copied, posting }) {
   const by = {};
   for (const n of notes) (by[n.item_id] = by[n.item_id] || []).push(n);
   const general = by[GENERAL] || [];
@@ -348,8 +348,13 @@ function Summary({ L, checks, notes, posts, onCopy, onPost, copied, posting }) {
         {!general.length && !rows.length && <p className="vt-info-note">Nothing checked or noted yet.</p>}
         <div className="vt-sum-actions">
           <button className="vt-share" onClick={onCopy}>{copied ? "Copied" : "Copy summary"}</button>
-          {L.task_id && <button className="vt-post" disabled={posting} onClick={onPost}>{posting ? "Adding…" : last ? "Add to ClickUp task again" : "Add to ClickUp task"}</button>}
+          {L.task_id && !sync && <button className="vt-post" disabled={posting} onClick={onPost}>{posting ? "Adding…" : last ? "Add to ClickUp task again" : "Add to ClickUp task"}</button>}
         </div>
+        {sync && notes.length > 0 && (sync.waiting || sync.at) && (
+          <div className="vt-by" role="status">{!sync.waiting ? `✓ Saved to ClickUp ${fmt(sync.at)}`
+            : sync.error ? "Couldn't reach ClickUp. The notes are safe here, and it keeps trying."
+              : "These go into the ClickUp task by themselves, about 10 minutes after the last change."}</div>
+        )}
         {last && <div className="vt-by">✓ Added to the ClickUp task <Person name={last.who} />{fmt(last.at)}</div>}
       </div>
     </section>
@@ -599,7 +604,7 @@ export default function Vet() {
     </section>
   );
   const summary = (
-    <Summary L={L} checks={checks} notes={notes} posts={state.posts} copied={sumCopied} posting={posting}
+    <Summary L={L} checks={checks} notes={notes} posts={state.posts} sync={state.sync} copied={sumCopied} posting={posting}
       onCopy={copySummary} onPost={postSummary} />
   );
 

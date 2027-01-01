@@ -46,6 +46,7 @@ from clickup_live import (
     _dropdown_name, _session,
 )
 import barn_notes
+import visit_notes
 from image_shrink import shrink_bytes
 
 log = logging.getLogger("history_live")
@@ -358,7 +359,7 @@ def to_visit_posts(task):
     if not task.get("due_date"):          # an invoice filed as an appointment, not a visit
         return []
     when = int(task["due_date"])          # same day the Visits tab uses
-    md = task.get("markdown_description") or ""
+    md = visit_notes.strip(task.get("markdown_description"))    # the site's own copy of the notes shows as replies
     draft = (_dropdown_name(task, F_BRIEF_STATUS) or "").strip().lower() == "draft"
     opening, ups = ("", []) if draft else split_follow_ups(md, when)
     horses = visit_horses(task, _sections(opening or md))

@@ -436,7 +436,7 @@ def _who(w):
 
 
 def _note(s):
-    return re.sub(r"\s+", " ", s or "").strip()[:500] or None
+    return re.sub(r"\s+", " ", s or "").strip()[:1500] or None
 
 
 def _row(con, table, rid):

@@ -18,6 +18,7 @@ from pydantic import BaseModel
 
 import appointments_live
 import vet_live
+import visit_notes
 
 router = APIRouter()
 
@@ -53,6 +54,7 @@ def _db():
         " id INTEGER PRIMARY KEY AUTOINCREMENT, list_id TEXT, task_id TEXT,"
         " who TEXT, at REAL)"
     )
+    visit_notes.tables(con)
     return con
 
 
@@ -148,7 +150,8 @@ def get_checklist(list_id: str):
     with _db() as con:
         posts = [dict(r) for r in con.execute(
             "SELECT who, at, task_id FROM cl_posts WHERE list_id=? ORDER BY at", (list_id,))]
-    return {"list": seed, "people": _people(seed), "checks": checks, "notes": notes, "posts": posts}
+        sync = visit_notes.status(con, list_id)
+    return {"list": seed, "people": _people(seed), "checks": checks, "notes": notes, "posts": posts, "sync": sync}
 
 
 @router.post("/api/checklists/{list_id}/check")
@@ -163,6 +166,7 @@ def set_check(list_id: str, body: CheckIn):
             "INSERT OR REPLACE INTO cl_checks VALUES (?,?,?,?,?)",
             (list_id, body.item_id, int(body.done), body.who, time.time()),
         )
+        visit_notes.remember(con, list_id, seed)
     return {"ok": True}
 
 
@@ -181,13 +185,15 @@ def add_note(list_id: str, body: NoteIn):
             "INSERT INTO cl_notes (list_id, item_id, who, text, at) VALUES (?,?,?,?,?)",
             (list_id, body.item_id, body.who, text, time.time()),
         )
+        visit_notes.remember(con, list_id, seed)
     return {"ok": True}
 
 
 # --- after-visit summary ------------------------------------------------------
 # Meghann (2026-12-08): after the appointment she reviews what everyone ticked
 # and wrote, then attaches it to the appointment task. The page shows the
-# summary on top; "Add to ClickUp task" posts this same text as a comment.
+# summary on top. Since 2027-01-01 the notes go into the task's description by
+# themselves (visit_notes.py); POST summary does that right away.
 
 def _fmt_at(ts):
     return time.strftime("%b %-d %-I:%M %p", time.localtime(ts))
@@ -240,6 +246,9 @@ def post_summary(list_id: str, body: PostIn):
     if body.who not in _people(seed):
         raise HTTPException(400, "Pick a name first")
     try:
+        if list_id.startswith("appt-"):      # its description, never a second copy in a comment
+            visit_notes.sync(list_id, now=True)
+            return {"ok": True}
         appointments_live.post_comment(task_id, summary_text(list_id))
     except Exception as exc:
         raise HTTPException(502, f"ClickUp didn't take it: {exc}")

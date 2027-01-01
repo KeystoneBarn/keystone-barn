@@ -37,6 +37,7 @@ import tasks_live
 import approvals
 import appointments_live
 import vet_live
+import visit_notes
 import medical_live
 import history_live
 from checklist import router as checklist_router
@@ -73,7 +74,7 @@ def _start_clickup_feed():
                 horses_live.start, care_live.start, vet_live.start, appointments_live.start,
                 tack_live.start, protocols_live.start, contacts_live.start,
                 experiments_live.start, medical_live.start, history_live.start,
-                equipment_live.start, training_log.start, pets_live.start, board_log.start]
+                equipment_live.start, training_log.start, visit_notes.start, pets_live.start, board_log.start]
 
     def run():
         for i, start in enumerate(starters):

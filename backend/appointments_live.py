@@ -34,6 +34,7 @@ from zoneinfo import ZoneInfo
 
 from clickup_live import BASE, HTTP_TIMEOUT, TOKEN, _dropdown_name, _session
 from feed_live import F_ANIMAL, F_NOTE_TYPE, HEALTH_LIST_ID
+from visit_notes import strip
 
 log = logging.getLogger("appointments_live")
 
@@ -372,7 +373,7 @@ class _Appts:
             return hit[1] if hit else None
         if str((t.get("list") or {}).get("id")) != str(HEALTH_LIST_ID) or not t.get("due_date"):
             return None
-        md = t.get("markdown_description") or t.get("description") or ""
+        md = strip(t.get("markdown_description") or t.get("description") or "")     # not the notes the site copied there
         draft = (_dropdown_name(t, F_BRIEF_STATUS) or "").strip().lower() == "draft"
         if draft:
             md = DRAFT_NOTE

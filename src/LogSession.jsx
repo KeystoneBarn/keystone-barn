@@ -57,7 +57,7 @@ export default function LogSession({ s, days, today, me, riders, choices, onSave
         {!s.edit && days.length > 1 && <Chips label="Day" options={days.map((d) => [d, dayName(d)])} isOn={(d) => d === day} onTap={setDay} />}
         {times.length > 0 && <Chips label="Minutes" options={times.map((t) => [t, t])} isOn={(t) => t === mins} onTap={(t) => setMins(t === mins ? 0 : t)} />}
         {specs.length > 0 && <Chips label={pads ? "Pads" : "Area"} wrap={pads} options={specs.map((x) => [x, x])} isOn={(x) => spec.includes(x)} onTap={flip} />}
-        <textarea className="hw-lognote" rows={note.length > 60 ? 3 : 1} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} aria-label="Notes, optional" placeholder="Notes, if any: did great, tripped a lot..." />
+        <textarea className="hw-lognote" rows={note.length > 60 ? 3 : 1} maxLength={1500} value={note} onChange={(e) => setNote(e.target.value)} aria-label="Notes, optional" placeholder="Notes, if any: did great, tripped a lot..." />
         <FileList files={s.files} />
         <AttachBar files={added} onChange={setAdded} onBusy={setBusy} />
         {ask ? (
